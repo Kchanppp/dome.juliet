@@ -1,0 +1,2252 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Juliet 発券シュミレーター</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #f3f2f5;
+        --panel: #ffffff;
+        --ink: #26232e;
+        --muted: #6f6a7d;
+        --line: #ddd9e4;
+        --accent: #b91c47;
+        --accent-soft: #fbe9ee;
+        --chip: #f4f1f8;
+        --input-bg: #ffffff;
+        --accent-shadow: rgba(185, 28, 71, .28);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16151c;
+          --panel: #201e29;
+          --ink: #f1eff6;
+          --muted: #a49eb5;
+          --line: #3b3749;
+          --accent: #e7547c;
+          --accent-soft: #3a2230;
+          --chip: #2a2735;
+          --input-bg: #2a2735;
+          --accent-shadow: rgba(0, 0, 0, .45);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 22px 14px 44px;
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN",
+          "Yu Gothic", Meiryo, sans-serif;
+        background: var(--bg);
+      }
+      body::before {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        height: 5px;
+        background: var(--accent);
+        content: "";
+        z-index: 10;
+      }
+      button, select { font: inherit; }
+      button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .app { width: min(100%, 600px); margin: 0 auto; }
+      .hero { padding: 10px 2px 18px; margin-bottom: 6px; border-bottom: 3px double var(--ink); }
+      .tour-name { margin: 0 0 6px; color: var(--accent); font-size: 11.5px; font-weight: 700; letter-spacing: .22em; }
+      h1 { margin: 0; font-size: clamp(28px, 7.5vw, 40px); line-height: 1.3; font-weight: 800; }
+      .h1-en {
+        margin-right: .15em;
+        color: var(--accent);
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+        font-style: italic;
+        font-weight: 700;
+      }
+      .card {
+        margin: 14px 0;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        box-shadow: 0 1px 3px rgba(28, 22, 45, .05);
+      }
+      h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; color: var(--ink); font-size: 16.5px; }
+      .step {
+        display: inline-flex; align-items: center; justify-content: center; flex: none;
+        width: 23px; height: 23px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 12.5px; font-weight: 800;
+      }
+      .hint { margin: -5px 0 14px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+      .venues { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 12px; }
+      .venue-button {
+        min-height: 58px;
+        padding: 11px 13px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        color: var(--ink);
+        cursor: pointer;
+        text-align: left;
+        line-height: 1.35;
+      }
+      .venue-button .v-short { display: block; font-size: 16.5px; font-weight: 800; }
+      .venue-button .v-name { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+      .venue-button.selected { border-color: var(--accent); background: var(--accent-soft); }
+      .venue-button.selected .v-short { color: var(--accent); }
+      .controls, .bulk-controls {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        align-items: center;
+      }
+      select {
+        width: 100%;
+        padding: 11px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--input-bg);
+        color: var(--ink);
+      }
+      .bulk-controls { margin-bottom: 5px; }
+      .bulk-controls select { padding: 9px; }
+      .bulk-button, .history-button {
+        min-height: 40px;
+        padding: 8px 13px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--ink);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .bulk-status { min-height: 1.4em; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+      .nominee-list { display: grid; }
+      .nominee {
+        display: grid;
+        grid-template-columns: 1fr 132px;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 2px;
+        border-bottom: 1px solid var(--line);
+      }
+      .nominee:last-child { border-bottom: 0; }
+      .nominee label { font-size: 14px; font-weight: 700; }
+      .nominee select { padding: 8px; }
+      .nominee .seat-type { grid-column: 1 / -1; }
+      .common-name-field { margin: 0 0 14px; }
+      .common-name-field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+      .common-name-field input {
+        width: 100%;
+        padding: 11px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--input-bg);
+        color: var(--ink);
+        font: inherit;
+      }
+      .common-name-field input::placeholder { color: var(--muted); }
+      .total { margin: 13px 0 0; color: var(--accent); text-align: right; font-weight: 800; }
+      .stats { display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; text-align: center; }
+      .stat { flex: 1; padding: 13px 8px; background: var(--chip); }
+      .stat + .stat { border-left: 1px solid var(--line); }
+      .stat-label { display: block; color: var(--muted); font-size: 12px; }
+      .stat-value { display: block; color: var(--accent); font-size: 23px; font-weight: 900; }
+      .stat-unit { font-size: 13px; font-weight: 700; }
+      .ticket-button {
+        width: 100%;
+        margin: 4px 0 2px;
+        padding: 16px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--accent);
+        box-shadow: 0 5px 16px var(--accent-shadow);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: .12em;
+        cursor: pointer;
+      }
+      .ticket-button:active { transform: translateY(2px); }
+      .ticket-button:disabled { opacity: .55; cursor: not-allowed; }
+      .result-ticket { margin: 16px 0; }
+      .ticket-top { margin-bottom: 8px; color: var(--muted); font-size: 12px; letter-spacing: .05em; line-height: 1.5; }
+      /* チケット風の券面（1席分）：白いカードに薄グレーの枠、等幅フォント風の文字。
+         紙のチケットとして見せるため、ライト／ダークどちらの表示でも白地で固定する。
+         座席の行だけを濃い黒の太字にして一目で分かるようにし、それ以外の文字
+         （ticket／live tour／会員番号／会場名）と点線は薄いグレーに落とす。
+         薄グレーは白地でも判読できる濃さ（#7f7f7f）に留め、ダークモードでも
+         券面は白地のままなので、座席行が常に最も濃く見える。 */
+      .ticket-face {
+        margin: 10px 0;
+        padding: 16px 18px 14px;
+        border: 2px solid #b3b3b3;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #7f7f7f;
+        box-shadow: 0 1px 3px rgba(28, 22, 45, .08);
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+      }
+      .tf-ticket {
+        font-family: inherit;
+        font-size: 21px;
+        line-height: 1.2;
+        letter-spacing: .04em;
+        color: #7f7f7f;
+      }
+      .tf-dash { margin: 8px 0 10px; border-top: 3px dashed #c4c4c4; }
+      .tf-tour {
+        font-family: inherit;
+        font-size: 15.5px;
+        line-height: 1.3;
+        letter-spacing: .03em;
+        color: #7f7f7f;
+      }
+      /* 座席表記は長い表記でも改行させず1行に収める。基本サイズを小さめにし、
+         それでも収まらない場合は発券後に JS で実測してフォントサイズを下げる。
+         色は最も濃い黒で固定し、周りの薄グレーとの差で際立たせる。
+         行全体にはごく薄い水色の帯を敷く。
+         帯はカードの横幅いっぱいに広げ（左右の負マージンで内側パディングを
+         相殺し、同じだけ内側にパディングを戻す）、上下にも少し余白を持たせる。
+         パディング込みで幅が決まるため、JS の自動縮小（scrollWidth と
+         clientWidth の比較）も帯ごとそのまま効く。 */
+      .tf-seat { font-family: inherit; margin: 8px -18px 0; padding: 5px 18px; background: #e6f3fb; font-size: clamp(15px, 4.8vw, 22px); font-weight: 900; line-height: 1.4; white-space: nowrap; color: #000000; }
+      .tf-venue { font-family: inherit; margin-top: 7px; font-size: 13px; line-height: 1.5; white-space: nowrap; color: #7f7f7f; }
+      .tf-name { font-family: inherit; margin-top: 8px; font-size: 13.5px; font-weight: 700; line-height: 1.5; color: #7f7f7f; }
+      @media (prefers-color-scheme: dark) {
+        /* ダークモードでも券面は白地・座席行は黒のままにし、他の文字の
+           薄グレーも同じ濃さに保って、座席行が最も濃く見える状態を維持する。 */
+        .ticket-face { background: #ffffff; color: #7f7f7f; }
+        .tf-ticket, .tf-tour, .tf-venue, .tf-name { color: #7f7f7f; }
+        .tf-seat { color: #000000; }
+        .tf-dash { border-top-color: #c4c4c4; }
+      }
+      /* 発券履歴アコーディオン */
+      .history-toggle {
+        display: flex; align-items: center; justify-content: space-between;
+        width: 100%; padding: 2px 0; border: 0; background: none;
+        color: var(--ink); font-size: 16.5px; font-weight: 800; cursor: pointer;
+        text-align: left;
+      }
+      .history-chevron { color: var(--accent); font-size: 15px; transition: transform .18s ease; }
+      .history-toggle[aria-expanded="true"] .history-chevron { transform: rotate(180deg); }
+      #historyBody { margin-top: 12px; }
+      .hidden { display: none !important; }
+      .error { margin: 10px 0 0; color: var(--accent); font-size: 13px; font-weight: 700; }
+      .nominee-error { margin: 8px 0 0; color: var(--accent); font-size: 16px; font-weight: 900; }
+      .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 12px 0; }
+      .secondary {
+        min-height: 44px;
+        padding: 11px 8px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--ink);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .retry-accent {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 800;
+      }
+      .map-panel { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+      .map-title { font-size: 15px; }
+      .map-wrap { display: grid; gap: 16px; }
+      /* zoom / pan viewer (no horizontal scrolling) */
+      .zoom-view {
+        position: relative; overflow: hidden;
+        height: min(58vh, 430px);
+        border: 1px solid var(--line); border-radius: 12px; background: #fdfcfb;
+        touch-action: none;
+      }
+      .zoom-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+      .zoom-stage svg { display: block; }
+      .zoom-bar { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; z-index: 3; }
+      .zoom-btn {
+        min-width: 44px; min-height: 44px;
+        padding: 6px 10px;
+        border: 1px solid var(--line); border-radius: 10px;
+        background: var(--panel); color: var(--ink);
+        font-size: 17px; font-weight: 800; cursor: pointer;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+      }
+      .zoom-btn.zoom-reset { font-size: 13px; }
+      .zoom-pct { color: var(--muted); font-weight: 700; }
+      .map-scroll-hint {
+        display: flex; align-items: center; justify-content: space-between;
+        margin: 0 2px 6px; color: var(--accent);
+        font-size: 12.5px; font-weight: 800; letter-spacing: .04em;
+      }
+      /* big stand plan (per side) */
+      .stand2-section-title { fill: #26232e; font-size: 30px; font-weight: 800; }
+      .stand2-section-sub { fill: #8d76ad; font-size: 16px; }
+      .stand2-orient-bar { fill: #efeaf7; }
+      .stand2-orient { fill: #4a4458; font-size: 17px; font-weight: 700; }
+      .stand2-orient.center { text-anchor: middle; }
+      .stand2-orient.right { text-anchor: end; }
+      .stand2-block-title { fill: #4a4458; font-size: 26px; font-weight: 800; text-anchor: middle; }
+      .stand2-block-sub { fill: #8d76ad; font-size: 15px; text-anchor: middle; }
+      .stand2-row-label { fill: #9a86b8; font-size: 12.5px; text-anchor: middle; dominant-baseline: central; }
+      .stand2-row-label.picked-row { fill: #2563eb; font-size: 14px; font-weight: 800; }
+      .stand2-foot { fill: #7a6a99; font-size: 15px; font-weight: 700; }
+      .map-legend { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
+      .legend-swatch { display: inline-block; width: 16px; height: 12px; border-radius: 3px; background: #2563eb; }
+      /* arena map */
+      .arena-bg { fill: #fdfcfb; }
+      .map-path { fill: #f6d3de; }
+      .map-stage { fill: #26232e; }
+      .map-stage-label { fill: #ffffff; font-size: 25px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .map-center { fill: #b91c47; stroke: #fff; stroke-width: 5; }
+      .map-center-label { fill: #ffffff; font-size: 19px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .map-path-label { fill: #a04a68; font-size: 17px; font-weight: 700; text-anchor: middle; }
+      .map-block-bg { fill: #f1eef7; stroke: #d9d2e8; stroke-width: 1.5; }
+      .map-block-bg.has-picked-seat { fill: #dbeafe; stroke: #2563eb; stroke-width: 3; }
+      .map-block-title { fill: #4a4458; font-size: 21px; font-weight: 800; text-anchor: middle; }
+      /* arena map (diamond bands A-F) */
+      .arena2-block-title { fill: #4a4458; font-size: 14.5px; font-weight: 800; text-anchor: middle; }
+      .arena2-axis-label { fill: #9a86b8; font-size: 11.5px; font-weight: 700; dominant-baseline: central; }
+      .arena2-axis-label.left { text-anchor: end; }
+      .arena2-axis-label.right { text-anchor: start; }
+      .arena2-back-label { fill: #ffffff; font-size: 21px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .map-row-label { fill: #9a86b8; font-size: 10.5px; text-anchor: middle; dominant-baseline: central; }
+      .map-seat-cell { fill: #c9b6ec; }
+      .map-seat-picked .map-seat-cell { fill: #2563eb; filter: url(#seatGlow); }
+      /* stand overview (flat unfolded plan) */
+      .stand-block-bg { fill: #f1eef7; stroke: #d9d2e8; stroke-width: 1.5; }
+      .stand-block-bg.has-picked-seat { fill: #dbeafe; stroke: #2563eb; stroke-width: 3; }
+      .stand-block-bg.is-production { fill: #e7e1f5; }
+      .stand-block-bg.is-executive { fill: #fbe9ec; stroke: #d98a94; stroke-width: 2; }
+      .stand-block-title { fill: #4a4458; font-size: 19px; font-weight: 800; text-anchor: middle; }
+      .stand-block-sub { fill: #8d76ad; font-size: 12px; text-anchor: middle; }
+      .stand-row-label { fill: #9a86b8; font-size: 9.5px; text-anchor: middle; dominant-baseline: central; }
+      .stand-row-label.picked-row { fill: #2563eb; font-size: 11px; font-weight: 800; }
+      .stand-band-label { fill: #7a6a99; font-size: 10px; font-weight: 700; }
+      .stand-seat { fill: #3d2c6b; opacity: .95; }
+      .stand-seat-chaku { fill: #c98a12; opacity: .95; }
+      .stand-seat-executive { fill: #9c3d4e; opacity: .92; }
+      .stand-seat-picked { fill: #2563eb; stroke: #ffffff; stroke-width: .8; filter: url(#standGlow); }
+      .stand-section-title { fill: #26232e; font-size: 22px; font-weight: 800; }
+      .stand-section-sub { fill: #8d76ad; font-size: 13px; }
+
+      .circle-tsuuro-label { fill: #ffffff; font-size: 19px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+      .circle-center-title { fill: #4a4458; font-size: 26px; font-weight: 800; text-anchor: middle; }
+      .circle-center-sub { fill: #8d76ad; font-size: 15px; text-anchor: middle; }
+      .circle-side-note { fill: #4a4458; font-size: 17px; font-weight: 700; text-anchor: middle; }
+      .stand-label-circle { fill: #ffffff; stroke: #b9a5dd; stroke-width: 1.5; }
+      .stand-label-text { fill: #4a4458; font-size: 14px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+      /* stand overview: fan sectors with big number badges */
+      .stand-badge-circle { fill: #ffffff; stroke: rgba(38, 35, 46, .35); stroke-width: 2; }
+      .stand-badge-text { fill: #26232e; font-size: 21px; font-weight: 900; text-anchor: middle; dominant-baseline: central; }
+      /* stand overview: row-number guide labels for the two end blocks
+         of the ring only (stage-side ends: the 1st-base end block and
+         the 3rd-base end block). One label per band shows the band's
+         starting row number, so 2-4 labels line up radially per end.
+         No other block carries a row label. Each label keeps its band's
+         radial height (the band's first-row radius) but is shifted
+         angularly out of the seat fan into the stage-side cut gap at
+         the ring's end, so it never sits on seat grains or on the
+         aisle-number badges. Small text with a white halo so it stays
+         readable at zoom. */
+      .stand-row-guide { fill: #4a4458; font-size: 10.5px; font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(255, 255, 255, .92); stroke-width: 3px; stroke-linejoin: round; }
+      /* stand overview: every seat is drawn as its own small filled segment
+         (a tiny fan-shaped grain) with a clear gap to the next seat, so seats
+         stay crisp and individually readable at any zoom — no dashed strokes.
+         Grain size matches SEAT_ANG_FRAC / SEAT_RAD_FRAC in renderStandCircle
+         so the issued seat cell is exactly the same size as every other grain. */
+      .stand-seat-grains { fill: #ffffff; opacity: .96; }
+      /* stand overview: the single issued seat cell — painted at exactly the
+         same size as one seat grain (no border, no halo, nothing added) */
+      .stand-picked-cell { fill: #2563eb; }
+      /* stand overview: blue outline around the issued block only,
+         like the arena map — border only, no fill change, no glow */
+      .stand-picked-outline { fill: none; stroke: #2563eb; stroke-width: 3.5; stroke-linejoin: round; pointer-events: none; }
+      /* stand overview: named special seats drawn as small areas inside the
+         overview (field level / behind home plate / outfield), with a label
+         that stays readable over the seat grains via a white halo */
+      .special-area-label { fill: #26232e; font-size: 12.5px; font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(255, 255, 255, .88); stroke-width: 3.5px; stroke-linejoin: round; }
+      /* stand overview: Kyocera vista-room rings around the outside of the
+         stand ring — room numbers in white over the purple cells (dark halo
+         so they stay readable over the white seat grains), and the floor
+         labels at the rings' 1st-base end */
+      .vista-room-label { fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(74, 47, 115, .85); stroke-width: 2.5px; stroke-linejoin: round; }
+      .vista-floor-label { fill: #4a2f73; font-size: 12px; font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(255, 255, 255, .92); stroke-width: 3px; stroke-linejoin: round; }
+      .overview-text { fill: #3c3748; font-size: 16px; font-weight: 700; text-anchor: middle; }
+      .overview-sub { fill: #8d76ad; font-size: 12.5px; text-anchor: middle; }
+      .stand-stage { fill: #26232e; }
+      .stand-stage-label { fill: #ffffff; font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      /* history */
+      .history-controls { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+      .history-list { display: grid; gap: 10px; }
+      .history-empty { color: var(--muted); font-size: 13.5px; margin: 4px 0; }
+      .history-record { padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--chip); }
+      .history-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+      .history-perf { font-weight: 800; color: var(--ink); font-size: 14.5px; }
+      .history-time { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+      .history-status { margin-top: 3px; color: var(--muted); font-size: 12.5px; }
+      .history-seats { margin-top: 8px; display: grid; gap: 7px; }
+      .history-seat-line { font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+      .history-seat-line .h-type { color: var(--muted); font-size: 12px; }
+      .history-seat-line .h-error { color: var(--accent); font-weight: 700; }
+      .history-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+      .history-delete {
+        min-height: 36px;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--accent);
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header class="hero">
+        <p class="tour-name">Hey! Say! JUMP DOME TOUR 2026-2027</p>
+        <h1><span class="h1-en">Juliet</span> 発券シュミレーター</h1>
+      </header>
+
+      <section class="card">
+        <h2><span class="step">1</span>会場を選択</h2>
+        <div class="venues" id="venues"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">2</span>名義数を選択</h2>
+        <div class="controls">
+          <label for="nomineeCount">発券する名義数</label>
+          <select id="nomineeCount" style="width:110px"></select>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">3</span>名義ごとの枚数・席種</h2>
+        <div class="common-name-field">
+          <label for="commonName">名前（任意・全チケット共通）</label>
+          <input type="text" id="commonName" placeholder="例：かにかに" autocomplete="off">
+        </div>
+        <div class="bulk-controls">
+          <select id="bulkAmount" aria-label="すべての名義の枚数">
+            <option value="1">すべての名義を 1枚</option>
+            <option value="2" selected>すべての名義を 2枚</option>
+          </select>
+          <button class="bulk-button" id="bulkApplyButton" type="button">まとめて設定</button>
+        </div>
+        <p class="bulk-status" id="bulkStatus"></p>
+        <div class="nominee-list" id="nomineeList"></div>
+        <p class="total">合計 <span id="total">0</span> 枚</p>
+        <p class="error hidden" id="error"></p>
+      </section>
+
+      <button class="ticket-button" id="issueButton" type="button">発券する</button>
+
+      <section class="card hidden" id="resultsCard">
+        <h2>発券結果</h2>
+        <p class="hint" id="resultSummary"></p>
+        <div id="results"></div>
+        <div class="actions">
+          <button class="secondary retry-accent" id="retryButton" type="button">もう一度発券</button>
+        </div>
+        <section class="map-panel">
+          <h2 class="map-title">座席表</h2>
+          <div class="map-wrap" id="seatMap"></div>
+          <p class="map-legend"><span class="legend-swatch"></span>今回発券された座席</p>
+        </section>
+      </section>
+
+      <section class="card">
+        <button class="history-toggle" id="historyToggle" type="button" aria-expanded="false" aria-controls="historyBody">
+          <span>発券履歴</span><span class="history-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div id="historyBody" class="hidden">
+          <div class="history-controls">
+            <button class="history-button" id="clearHistoryButton" type="button">履歴を全削除</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+    "use strict";
+
+    const SEAT_TYPE_LABELS = {
+      initial: "初期当選",
+      production: "制作開放席",
+      chaku: "着ブロ指定席"
+    };
+
+    // 発券対象の名義1つにつき1%の確率でエラーになります（元サイトと同じ仕様）。
+    const RANDOM_ERROR_RATE_PER_NOMINEE = 0.01;
+
+    // チケットに表示する名前のプール（38個）。共通入力欄が空欄のとき、
+    // 発券のたびに名義ごとにランダムで1つずつ割り当て、同じ回の発券内では
+    // 重複しないようにする。入力欄に文字があればそちらを全チケット共通で使う。
+    const NAME_POOL = [
+      "かにかに", "白米", "ぷー", "プリティ山田ベル", "トマト", "もこもこ", "みかん", "まるまる",
+      "ぽんぽん", "たまご", "すあま", "ころころ", "ぴよ", "もちもち", "わたあめ", "そらまめ",
+      "ぷりん", "のりまき", "ほっぺ", "ぽてと", "すいか", "ぱんだ", "ここあ", "みるく",
+      "ちょこ", "ばなな", "りんご", "さくら", "ゆきだるま", "ぽっくる", "まんまる", "ふわふわ",
+      "ちび", "ごま", "きなこ", "あんこ", "まめ", "ぽんず"
+    ];
+
+    const VENUES = [
+      {
+        id: "fukuoka",
+        short: "福岡",
+        pref: "福岡",
+        name: "みずほPayPayドーム福岡",
+        arenaRows: 14,
+        arenaNums: 10,
+        bands: [
+          { text: "スタンド下段", from: 1, to: 18, nums: 22 },
+          { text: "スタンド中段", from: 20, to: 39, nums: 24 },
+          { text: "スタンド上段", from: 40, to: 58, nums: 20, homeTo: 48 }
+        ]
+      },
+      {
+        id: "nagoya",
+        short: "名古屋",
+        pref: "愛知",
+        name: "バンテリンドーム ナゴヤ",
+        arenaRows: 16,
+        arenaNums: 11,
+        bands: [
+          { text: "スタンド下段", from: 1, to: 20, nums: 27 },
+          { text: "スタンド中段", from: 21, to: 38, nums: 28 },
+          { text: "スタンド上段", from: 39, to: 50, nums: 24, homeTo: 46 },
+          { text: "5階", from: 51, to: 61, nums: 20, floor: true }
+        ]
+      },
+      {
+        id: "tokyo",
+        short: "東京",
+        pref: "東京",
+        name: "東京ドーム",
+        arenaRows: 16,
+        arenaNums: 11,
+        bands: [
+          { text: "1階", from: 1, to: 32, nums: 27 },
+          { text: "2階", from: 1, to: 15, nums: 26 }
+        ]
+      },
+      {
+        id: "osaka",
+        short: "大阪",
+        pref: "大阪",
+        name: "京セラドーム大阪",
+        arenaRows: 16,
+        arenaNums: 11,
+        bands: [
+          { text: "下段スタンド", from: 1, to: 30, nums: 29 },
+          { text: "上段スタンド", from: 1, to: 22, nums: 27 }
+        ]
+      }
+    ];
+
+    const PRODUCTION_TSUURO = [1, 24];
+    // 京セラドーム大阪だけは例外：ステージに近すぎてライブが見えにくい
+    // 両端の通路1・2・23・24は初期当選では出さず、制作開放席でのみ出す。
+    // そのため京セラの初期当選のスタンド席は通路3〜22の範囲だけになる。
+    // （スタンド全体図の描画は全会場共通の PRODUCTION_TSUURO のまま変えない）
+    const OSAKA_PRODUCTION_TSUURO = [1, 2, 23, 24];
+    const CHAKU_TSUURO = [11, 12, 13, 14];
+    const CHAKU_MAX_ROW = 8;
+
+    // アリーナ構成（全会場共通）：実物の会場案内板の座席表に合わせた形。
+    // メインステージ側から A・B・C・D・E・F の6帯（Aが最前、Fが最後方＝
+    // ホーム側）。フィールドのひし形に合わせて両端の帯ほどブロック数が
+    // 少ない。ステージはメイン／センター／バックの3つだけで、中央を縦に
+    // 結ぶ花道が通る中央列のブロックは欠ける：A・B・E・F帯は9番、
+    // センターステージが入る C帯は8〜10番・D帯は8・9番が欠ける。
+    // 列番号の目安（1・5・10・最終列）は各ブロックには付けず、帯（A〜F）の
+    // 左右の端に軸ラベルとして1組ずつだけ表示する。ラベルを外して空いた
+    // 横幅は席セルに回し、帯の高さも詰めて、セルが縦長にならない
+    // （横長〜正方形寄りの）比率に整えている。
+    // 欠けたブロックぶんの席数は、残りのブロックに1列あたり1席ずつ
+    // 振り分けて補い、アリーナ総席数（実数規模）と確率を維持する
+    // （buildVenueData の numsInRow 参照）。
+    const ARENA_BANDS = [
+      { letter: "A", from: 1, to: 17, skip: [9] },
+      { letter: "B", from: 1, to: 17, skip: [9] },
+      { letter: "C", from: 2, to: 16, skip: [8, 9, 10] },
+      { letter: "D", from: 3, to: 14, skip: [8, 9] },
+      { letter: "E", from: 5, to: 13, skip: [9] },
+      { letter: "F", from: 6, to: 12, skip: [9] }
+    ];
+
+    // ---- 座席データ生成 ----
+    function buildVenueData(venue) {
+      const seats = [];
+      const pairs = [];
+
+      function addSeat(seat, rowSeats) {
+        seats.push(seat);
+        rowSeats.push(seat);
+      }
+      function addPairs(rowSeats) {
+        for (let i = 0; i < rowSeats.length - 1; i++) {
+          pairs.push([rowSeats[i], rowSeats[i + 1]]);
+        }
+      }
+
+      // アリーナ：ARENA_BANDS の帯×番号でブロックを作る（全会場共通の構成）。
+      // 1ブロックの席数は、帯の中央寄りのブロックほど大きく、両端ほど
+      // 小さくなるよう配分する。会場ごとの総席数は従来の実数規模
+      // （約10,000〜12,400席）を維持し、venue.arenaRows（ブロック内の列数）と
+      // venue.arenaNums（中央ブロックの1列あたり席数）で調整する。
+      ARENA_BANDS.forEach((band, bandIndex) => {
+        const slotCount = band.to - band.from + 1;
+        const mid = (slotCount - 1) / 2;
+        for (let num = band.from; num <= band.to; num++) {
+          if (band.skip && band.skip.includes(num)) continue;
+          const block = band.letter + num;
+          const slot = num - band.from;
+          const centrality = mid === 0 ? 1 : 1 - Math.abs(slot - mid) / mid;
+          // 中央の花道・センターステージで欠けたブロックぶんは、残りの
+          // ブロックに1列あたり1席を足して補い、総席数を維持する。
+          const numsInRow = Math.max(5, Math.round(venue.arenaNums * (0.72 + 0.38 * centrality)) + 1);
+          // アリーナ図で左半分（番号が小さい側）＝3塁側、右半分＝1塁側
+          const side = num <= (band.from + band.to) / 2 ? "3塁側" : "1塁側";
+          // 名古屋の券面表記用：ブロックごとの通路番号
+          const arenaTsuuro = num + bandIndex + 8;
+          for (let row = 1; row <= venue.arenaRows; row++) {
+            const rowSeats = [];
+            for (let number = 1; number <= numsInRow; number++) {
+              addSeat({ zone: "arena", block, row, number, side, tsuuro: arenaTsuuro, production: false, chaku: false }, rowSeats);
+            }
+            addPairs(rowSeats);
+          }
+        }
+      });
+
+      // スタンド：通路1〜24 × 段（バンド）× 列 × 番号
+      const totalRows = venue.bands.reduce((sum, band) => sum + (band.to - band.from + 1), 0);
+      venue.bands.forEach((band, bandIndex) => {
+        const bandOffset = venue.bands
+          .slice(0, bandIndex)
+          .reduce((sum, b) => sum + (b.to - b.from + 1), 0);
+        for (let tsuuro = 1; tsuuro <= 24; tsuuro++) {
+          const side = tsuuro <= 12 ? "1塁側" : "3塁側";
+          const rowTo = band.homeTo && CHAKU_TSUURO.includes(tsuuro) ? band.homeTo : band.to;
+          for (let row = band.from; row <= rowTo; row++) {
+            const count = band.nums + ((row + tsuuro) % 3) - 1;
+            const rowSeats = [];
+            for (let number = 1; number <= count; number++) {
+              // 名古屋：ネット裏11〜14通路・下段が対象範囲。
+              // 着ブロは横通路より前のブロック、さらにその前の最前ブロックの一部だけ：
+              // 下段1〜4列の中央寄り（番号3〜9番）に限定する。他会場は従来どおり。
+              const isExecutive = venue.id === "nagoya" && CHAKU_TSUURO.includes(tsuuro) && bandIndex === 0;
+              const isChaku = venue.id === "nagoya"
+                ? isExecutive && row <= 4 && number >= 3 && number <= 9
+                : CHAKU_TSUURO.includes(tsuuro) && bandIndex === 0 && row <= CHAKU_MAX_ROW;
+              // 制作開放席の対象通路は会場別：京セラは1・2・23・24、
+              // 他会場は従来どおり1・24。初期当選は production でない席から
+              // 引くため、京セラの初期当選スタンドは自動的に3〜22通路だけになる。
+              const isProduction = venue.id === "osaka"
+                ? OSAKA_PRODUCTION_TSUURO.includes(tsuuro)
+                : PRODUCTION_TSUURO.includes(tsuuro);
+              addSeat({
+                zone: "stand",
+                block: "T" + tsuuro,
+                tsuuro,
+                side,
+                bandIndex,
+                bandText: band.text,
+                floor: !!band.floor,
+                row,
+                number,
+                rowProgress: totalRows <= 1 ? 0 : (bandOffset + (row - band.from)) / (totalRows - 1),
+                production: isProduction,
+                executive: isExecutive,
+                chaku: isChaku
+              }, rowSeats);
+            }
+            addPairs(rowSeats);
+          }
+        }
+      });
+
+      // 名古屋のみ：ボックス席（3階 内野側のリビングボックス等、コンサートでも使える席）
+      // 1ボックス4席を1ユニットにする。4階席は発券対象に入れない。
+      if (venue.id === "nagoya") {
+        for (let unit = 1; unit <= 10; unit++) {
+          const rowSeats = [];
+          for (let number = 1; number <= 4; number++) {
+            addSeat({
+              zone: "box",
+              block: "BOX-" + unit,
+              side: "内野側", row: unit, unit, number,
+              bandText: "ボックス席",
+              production: false, chaku: false, executive: false
+            }, rowSeats);
+          }
+          addPairs(rowSeats);
+        }
+      }
+
+      // ---- 特別席（名前付きのレア席） ----
+      // 実席数規模の小さいゾーンとして追加し、席数比例の抽選で低確率で当たる。
+      // いずれも初期当選のプールにのみ入り、制作開放／着ブロの対象にはしない。
+      function addSpecialGrid(kind, label, side, rowCounts, rowStart) {
+        rowCounts.forEach((count, ri) => {
+          const rowSeats = [];
+          for (let number = 1; number <= count; number++) {
+            addSeat({
+              zone: "special", kind, label, side,
+              row: (rowStart || 1) + ri, number,
+              block: kind + "|" + (side || "") + "|" + ri,
+              production: false, chaku: false, executive: false
+            }, rowSeats);
+          }
+          addPairs(rowSeats);
+        });
+      }
+      function addSpecialBoxes(kind, label, side, tsuuros) {
+        tsuuros.forEach((tsuuro, bi) => {
+          const rowSeats = [];
+          for (let number = 1; number <= 6; number++) {
+            addSeat({
+              zone: "special", kind, label, side, tsuuro,
+              unit: bi + 1, row: bi + 1, number,
+              block: kind + "|" + side + "|" + bi,
+              production: false, chaku: false, executive: false
+            }, rowSeats);
+          }
+          addPairs(rowSeats);
+        });
+      }
+
+      if (venue.id === "nagoya") {
+        // フィールドシート：1・3塁側ベンチ横、フィールドレベル3列、各側64席＝計128席
+        for (const side of ["1塁側", "3塁側"]) addSpecialGrid("field", "フィールドシート", side, [22, 21, 21]);
+        // アリーナシート：2・23番通路の下あたりにある常設席で、フィールド
+        // シートとは離れた位置にある。各側55席＝計110席
+        for (const side of ["1塁側", "3塁側"]) addSpecialGrid("arenaSheet", "アリーナシート", side, [28, 27]);
+      }
+      if (venue.id === "fukuoka") {
+        // コカ・コーラシート：内野フィールドレベル最前列、小規模（各側40席＝計80席）
+        for (const side of ["1塁側", "3塁側"]) addSpecialGrid("cocacola", "コカ・コーラシート", side, [20, 20]);
+        // やまや めんたいこBOX：全9BOX・54席（1塁側6BOX／3塁側3BOX、1BOX6名）
+        addSpecialBoxes("mentaiko", "めんたいこBOX", "1塁側", [33, 34, 35, 36, 37, 38]);
+        addSpecialBoxes("mentaiko", "めんたいこBOX", "3塁側", [26, 27, 28]);
+        // 三陽 アジフライBOX：全6BOX・36席（1塁側3BOX／3塁側3BOX、各6名）
+        addSpecialBoxes("ajifly", "アジフライBOX", "1塁側", [39, 40, 41]);
+        addSpecialBoxes("ajifly", "アジフライBOX", "3塁側", [29, 30, 31]);
+      }
+      if (venue.id === "tokyo") {
+        // DAZNエキサイトシート：1・3塁側ファウルゾーン、6列、計約688席
+        for (const side of ["1塁側", "3塁側"]) addSpecialGrid("excite", "エキサイトシート", side, [58, 58, 57, 57, 57, 57]);
+        // ダイヤモンドボックス：ネット裏最前列 290席
+        addSpecialGrid("diamond", "ダイヤモンドボックス", "ネット裏", [58, 58, 58, 58, 58]);
+        // チャンピオンシート：ダイヤモンドボックス後方 367席
+        addSpecialGrid("champion", "チャンピオンシート", "ネット裏", [53, 53, 53, 52, 52, 52, 52]);
+        // バルコニー席：1階席と2階席の間にある帯状の席。ネット裏を中心に
+        // 1塁側・3塁側へ広がる。1〜3列の少数列で、券面は
+        // 「○ゲート ○通路 ○塁バルコニー ○列 ○番」。
+        // ゲートは1塁側21〜30／3塁側31〜40、通路は1〜20。
+        // 計840席（2側×3列×20通路×7席）で初期当選プールに入れる。
+        // 座席表の粒配置のため、number は列内を通し番号（1〜140）にし、
+        // 券面用の席番号は dispNumber に分けて持つ。
+        for (const side of ["1塁側", "3塁側"]) {
+          for (let row = 1; row <= 3; row++) {
+            const rowSeats = [];
+            let seq = 1;
+            for (let tsuuro = 1; tsuuro <= 20; tsuuro++) {
+              const gate = side === "1塁側"
+                ? 21 + ((tsuuro - 1) % 10)
+                : 31 + ((tsuuro - 1) % 10);
+              for (let n = 1; n <= 7; n++) {
+                addSeat({
+                  zone: "special", kind: "balcony", label: "バルコニー席", side,
+                  gate, tsuuro, row, number: seq, dispNumber: n,
+                  block: "balcony|" + side + "|" + row,
+                  production: false, chaku: false, executive: false
+                }, rowSeats);
+                seq++;
+              }
+            }
+            addPairs(rowSeats);
+          }
+        }
+      }
+      if (venue.id === "osaka") {
+        // 大商大シートは着脱式でコンサート時は撤去されるため、コンサートを
+        // 再現するこのシュミレーターでは発券対象に含めない（抽選プールにも
+        // スタンド全体図のエリア表示にも入れない）。
+        // ビスタルーム：6・7・8階の個室席。通常の初期当選でも出る席なので、
+        // 極端なレア席にはせず、全階合計で約800席の規模にする。
+        // 号室の範囲は階別マップどおり：6階＝601〜612号室（12室）、
+        // 7階＝710〜743号室（34室）、8階＝801〜854号室（54室）の計100室。
+        // 各室8席で計800席。階は号室の百の位と一致させる。
+        const vistaFloors = [
+          { floor: 6, from: 601, to: 612 },
+          { floor: 7, from: 710, to: 743 },
+          { floor: 8, from: 801, to: 854 }
+        ];
+        let vistaUnit = 0;
+        for (const vf of vistaFloors) {
+          for (let room = vf.from; room <= vf.to; room++) {
+            vistaUnit++;
+            const rowSeats = [];
+            for (let number = 1; number <= 8; number++) {
+              addSeat({
+                zone: "special", kind: "vista", label: "ビスタルーム", side: "",
+                room, floor: vf.floor, unit: vistaUnit, row: vistaUnit, number,
+                block: "vista|" + vistaUnit,
+                production: false, chaku: false, executive: false
+              }, rowSeats);
+            }
+            addPairs(rowSeats);
+          }
+        }
+      }
+
+      return { seats, pairs };
+    }
+
+    const venueDataCache = {};
+    function venueData(venue) {
+      if (!venueDataCache[venue.id]) venueDataCache[venue.id] = buildVenueData(venue);
+      return venueDataCache[venue.id];
+    }
+
+    function seatKey(seat) {
+      return seat.zone + "|" + seat.block + "|" + (seat.bandIndex ?? "") + "|" + seat.row + "|" + seat.number;
+    }
+    // 券面の席表示（実物チケットの表記に合わせた会場別フォーマット）
+    function formatSeat(venue, seat) {
+      if (seat.zone === "arena") {
+        if (venue.id === "nagoya") {
+          return { main: "アリーナ " + seat.tsuuro + "通路 " + seat.block + "ブロック " + seat.row + "列 " + seat.number + "番" };
+        }
+        if (venue.id === "osaka") {
+          return { main: "アリーナ " + seat.side + " " + seat.block + "ブロック " + seat.row + "列 " + seat.number + "番" };
+        }
+        return { main: "アリーナ " + seat.block + "ブロック " + seat.row + "列 " + seat.number + "番" };
+      }
+      if (seat.zone === "box") {
+        return { main: "ボックス席 3階 内野側 " + seat.unit + "番ボックス " + seat.number + "番" };
+      }
+      if (seat.zone === "special") {
+        switch (seat.kind) {
+          case "mentaiko":
+          case "ajifly":
+            // BOX席は列・番なし（BOX単位の表示）
+            return { main: seat.side + "外野スタンド " + seat.tsuuro + "通路 " + seat.label };
+          case "diamond":
+          case "champion":
+            return { main: seat.label + " " + seat.row + "列 " + seat.number + "番" };
+          case "vista":
+            // ビスタルームは階＋号室表記（例：ビスタルーム 8階 830号室 7番）。
+            // 階は号室の百の位と一致する（6xx→6階／7xx→7階／8xx→8階）。
+            return { main: "ビスタルーム " + (seat.floor || Math.floor(seat.room / 100)) + "階 " + seat.room + "号室 " + seat.number + "番" };
+          case "balcony":
+            // バルコニー席はゲート・通路表記（例：30ゲート 13通路 1塁バルコニー 2列 5番）
+            return { main: seat.gate + "ゲート " + seat.tsuuro + "通路 " + seat.side.replace("側", "") + "バルコニー " + seat.row + "列 " + (seat.dispNumber || seat.number) + "番" };
+          default:
+            return { main: seat.label + " " + seat.side + " " + seat.row + "列 " + seat.number + "番" };
+        }
+      }
+      // スタンド：会場ごとの券面表記（番号の付け方が会場で異なる）
+      if (venue.id === "nagoya") {
+        // 席番号のプレフィックスはスタンド全体で1塁側＝R／3塁側＝Lに統一する
+        const prefix = seat.side === "1塁側" ? "R" : "L";
+        if (seat.floor) {
+          // 5階パノラマ席（51〜61列）：実物の券面どおり、通路は65〜76通路の
+          // 大きな番号（両側とも65〜76の範囲に収める）で表示し、席番号は
+          // プレフィックス＋小さめの番号にする（例：3塁側 5階 71通路 52列 L53番）
+          const dispTsuuro = seat.tsuuro <= 12 ? 64 + seat.tsuuro : 89 - seat.tsuuro;
+          const dispNum = seat.number + 40;
+          return { main: "スタンド " + seat.side + " 5階 " + dispTsuuro + "通路 " + seat.row + "列 " + prefix + dispNum + "番" };
+        }
+        const rNum = 100 + (seat.tsuuro - 1) * 13 + seat.number;
+        return { main: "スタンド " + seat.side + " " + seat.tsuuro + "通路 " + seat.row + "列 " + prefix + rNum + "番" };
+      }
+      if (venue.id === "osaka") {
+        let dispNum;
+        if (seat.bandIndex === 0 && (seat.tsuuro === 1 || seat.tsuuro === 24)) {
+          dispNum = 672 + seat.number; // 外野下段は680〜700番台の例があるレンジ
+        } else {
+          dispNum = 30 + (seat.tsuuro - 1) * 14 + seat.number; // 内野は3桁帯〜380番台に収める
+        }
+        return { main: "スタンド " + seat.side + " " + (seat.bandIndex === 0 ? "下段" : "上段") + " " + seat.tsuuro + "通路 " + seat.row + "列 " + dispNum + "番" };
+      }
+      if (venue.id === "tokyo") {
+        const dispNum = (seat.tsuuro - 1) * 13 + seat.number;
+        return { main: seat.bandText + " " + seat.side + " " + seat.tsuuro + "通路 " + seat.row + "列 " + dispNum + "番" };
+      }
+      return { main: seat.bandText + " " + seat.side + " " + seat.tsuuro + "通路 " + seat.row + "列 " + seat.number + "番" };
+    }
+
+    function isEligible(seat, seatType) {
+      if (seatType === "production") return seat.production;
+      if (seatType === "chaku") return seat.chaku;
+      return !seat.production && !seat.chaku;
+    }
+
+    function randomIndex(max) {
+      return Math.floor(Math.random() * max);
+    }
+    function shuffle(items) {
+      const result = [...items];
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = randomIndex(i + 1);
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    }
+
+    // 席数どおりの確率：ブロック単位ではなく、対象の全席（連番ペア／単席）から
+    // 均等に1つ引く。これにより各ブロック・エリアの出現確率はその席数に比例する。
+    // 座席データ自体を実数規模（アリーナ約10,000〜12,400席／スタンド約30,000〜36,800席、
+    // アリーナ比率約25%前後）で作ってあるため、席数比例の抽選で自然に実物どおりの
+    // 割合になる。名古屋のボックス席（全40席）のような少数席も席数どおりの
+    // 低い確率でしか出ない。
+    function chooseBySeatCount(groups) {
+      if (groups.length === 0) return null;
+      return groups[randomIndex(groups.length)];
+    }
+
+    function chooseGroup(groups, seatType) {
+      return chooseBySeatCount(groups);
+    }
+
+    function chooseAssignments(data, successfulEntries) {
+      const availableKeys = new Set(data.seats.map(seatKey));
+      const eligibleKeysByIndex = new Map(
+        successfulEntries.map(entry => [
+          entry.index,
+          new Set(data.seats.filter(seat => isEligible(seat, entry.seatType)).map(seatKey))
+        ])
+      );
+      const assignments = new Map();
+      const seatTypeByIndex = new Map(successfulEntries.map(entry => [entry.index, entry.seatType]));
+      const pairRequests = [];
+      const singleRequests = [];
+      successfulEntries.forEach(entry => {
+        if (entry.amount === 2) pairRequests.push(entry.index);
+        if (entry.amount === 1) singleRequests.push(entry.index);
+      });
+
+      for (const index of shuffle(pairRequests)) {
+        const eligibleKeys = eligibleKeysByIndex.get(index);
+        const availablePairs = data.pairs.filter(([first, second]) =>
+          eligibleKeys.has(seatKey(first)) && eligibleKeys.has(seatKey(second)) &&
+          availableKeys.has(seatKey(first)) && availableKeys.has(seatKey(second))
+        );
+        const pair = chooseGroup(availablePairs, seatTypeByIndex.get(index));
+        if (!pair) return null;
+        assignments.set(index, pair);
+        availableKeys.delete(seatKey(pair[0]));
+        availableKeys.delete(seatKey(pair[1]));
+      }
+
+      for (const index of shuffle(singleRequests)) {
+        const eligibleKeys = eligibleKeysByIndex.get(index);
+        const availableSingles = data.seats
+          .filter(seat => eligibleKeys.has(seatKey(seat)) && availableKeys.has(seatKey(seat)))
+          .map(seat => [seat]);
+        const single = chooseGroup(availableSingles, seatTypeByIndex.get(index));
+        if (!single) return null;
+        assignments.set(index, [single[0]]);
+        availableKeys.delete(seatKey(single[0]));
+      }
+
+      return assignments;
+    }
+
+    // ---- 座席表（アリーナ：メインステージ前にA〜F帯がひし形に広がる構成） ----
+    // 実物の会場案内板の座席表に合わせた形。上がメインステージ、その下に
+    // A帯（最前）→F帯（最後方）の順で帯を並べ、番号は帯ごとに左から右へ振る。
+    // 帯の幅はブロック数に比例させるので、両端の帯ほど短く、全体が野球場の
+    // フィールド形（ひし形）になる。番号のスロット位置は帯をまたいで揃える。
+    // ステージは3つだけ：メインステージ（最前・A帯の前）、センターステージ
+    // （アリーナ中央、C帯とD帯の境目の中央で、C9の欠け位置の真下）、
+    // バックステージ（最後方・F帯の後ろの中央）。花道はメイン→センター→
+    // バックを縦に結ぶ中央の1本と、センターステージを通る横1本だけ
+    // （中央の十字）で、外側の花道は描かない。中央列のブロックは花道と
+    // センターステージに重なるため欠けている（ARENA_BANDS の skip）。
+    // SVGは viewBox の2倍の実寸で描く（スーパーサンプリング）：ズームの
+    // 基準倍率まではラスタライズが粗くならず、席が潰れずにくっきり見える。
+    const ARENA_SS = 2;
+
+    function renderArenaMap(venue, data, assignedSeats) {
+      const pickedKeys = new Set(
+        assignedSeats.filter(seat => seat.zone === "arena").map(seatKey)
+      );
+      const arenaSeats = data.seats.filter(seat => seat.zone === "arena");
+      const seatsByBlock = new Map();
+      for (const seat of arenaSeats) {
+        if (!seatsByBlock.has(seat.block)) seatsByBlock.set(seat.block, []);
+        seatsByBlock.get(seat.block).push(seat);
+      }
+
+      const FULL_W = 948, X0 = 26;
+      const slotW = FULL_W / 17;         // 番号1つ分の横幅（全帯共通）
+      const blockW = slotW - 8;
+      const bandTop = 116, bandH = 124, gapY = 18;
+      const bandY = i => bandTop + i * (bandH + gapY);
+      // F帯の後ろにバックステージ（高さ76＋前後の余白）を置くぶん高くする
+      const backStageY = bandY(ARENA_BANDS.length - 1) + bandH + 20;
+      const totalH = backStageY + 76 + 22;
+
+      let blocks = "";
+      ARENA_BANDS.forEach((band, bandIndex) => {
+        const y = bandY(bandIndex);
+        const rangeCount = band.to - band.from + 1;
+        const bandX = X0 + (FULL_W - slotW * rangeCount) / 2;
+        for (let num = band.from; num <= band.to; num++) {
+          if (band.skip && band.skip.includes(num)) continue;
+          const blockId = band.letter + num;
+          const blockSeats = (seatsByBlock.get(blockId) || [])
+            .slice()
+            .sort((a, b) => a.row - b.row || a.number - b.number);
+          if (blockSeats.length === 0) continue;
+          const x = bandX + (num - band.from) * slotW + 4;
+          const hasPicked = blockSeats.some(seat => pickedKeys.has(seatKey(seat)));
+          const maxRow = Math.max(...blockSeats.map(seat => seat.row));
+          const maxNum = Math.max(...blockSeats.map(seat => seat.number));
+          // 列ラベルをブロック内に置かないぶん、席はブロックのほぼ全幅を
+          // 使える。セル間隔も詰めて、縦長にならない比率にする。
+          const pitchX = (blockW - 8) / maxNum;
+          const pitchY = (bandH - 38) / maxRow;
+          const cellW = Math.max(1.6, pitchX - 0.9);
+          const cellH = Math.max(1.6, pitchY - 0.9);
+          let inner = "";
+          let seatPath = "";
+          let pickedMarkup = "";
+          for (const seat of blockSeats) {
+            const cellX = x + 4 + (seat.number - 1) * pitchX;
+            const cellY = y + 30 + (seat.row - 1) * pitchY;
+            if (pickedKeys.has(seatKey(seat))) {
+              const label = blockId + "ブロック " + seat.row + "列 " + seat.number + "番";
+              pickedMarkup += '<g class="map-seat-picked"><title>' + label + "</title>" +
+                '<rect class="map-seat-cell" x="' + cellX.toFixed(1) + '" y="' + cellY.toFixed(1) +
+                '" width="' + cellW.toFixed(1) + '" height="' + cellH.toFixed(1) + '" rx="1"></rect></g>';
+            } else {
+              seatPath += "M" + cellX.toFixed(1) + " " + cellY.toFixed(1) + " h" + cellW.toFixed(1) + " v" + cellH.toFixed(1) + " h-" + cellW.toFixed(1) + " Z ";
+            }
+          }
+          inner += '<path class="map-seat-cell" d="' + seatPath + '"></path>' + pickedMarkup;
+
+          blocks += "<g>" +
+            '<rect class="map-block-bg' + (hasPicked ? " has-picked-seat" : "") + '" x="' + x.toFixed(1) + '" y="' + y +
+            '" width="' + blockW.toFixed(1) + '" height="' + bandH + '" rx="6"></rect>' +
+            '<text class="arena2-block-title" x="' + (x + blockW / 2).toFixed(1) + '" y="' + (y + 20) + '">' + blockId + "</text>" +
+            inner + "</g>";
+        }
+        // 列番号の目安は、帯の左右の端に軸ラベルとして1組ずつだけ出す
+        // （全ブロック共通の列数なので、帯単位で1回だけ描けば足りる）。
+        const axisMaxRow = venue.arenaRows;
+        const axisPitchY = (bandH - 38) / axisMaxRow;
+        const axisRightX = bandX + slotW * rangeCount;
+        for (let row = 1; row <= axisMaxRow; row++) {
+          if (!(row === 1 || row === axisMaxRow || row % 5 === 0)) continue;
+          const ly = y + 30 + (row - 1) * axisPitchY + axisPitchY / 2;
+          blocks += '<text class="arena2-axis-label left" x="' + (bandX - 2) + '" y="' + ly.toFixed(1) + '">' + row + "</text>" +
+            '<text class="arena2-axis-label right" x="' + (axisRightX + 2) + '" y="' + ly.toFixed(1) + '">' + row + "</text>";
+        }
+      });
+
+      // ステージ3つと中央の十字花道。
+      // センターステージは C帯とD帯の境目（C9の欠け位置の真下）の中央に置く。
+      const centerStageY = bandY(2) + bandH + gapY / 2;
+      // 花道はブロックより先に（下に）描く：縦はメインステージ下端から
+      // バックステージ上端まで中央を1本、横はセンターステージの中心を
+      // 通ってアリーナの左右端まで1本。それ以外に花道は描かない。
+      const paths =
+        '<rect class="map-path" x="484" y="98" width="32" height="' + (backStageY - 98) + '"></rect>' +
+        '<rect class="map-path" x="40" y="' + (centerStageY - 14) + '" width="920" height="28"></rect>';
+      const stages =
+        '<rect class="map-stage" x="300" y="14" width="400" height="84" rx="10"></rect>' +
+        '<text class="map-stage-label" x="500" y="56">メインステージ</text>' +
+        '<circle class="map-center" cx="500" cy="' + centerStageY + '" r="64"></circle>' +
+        '<text class="map-center-label" x="500" y="' + (centerStageY - 11) + '">センター</text>' +
+        '<text class="map-center-label" x="500" y="' + (centerStageY + 13) + '">ステージ</text>' +
+        '<rect class="map-stage" x="395" y="' + backStageY + '" width="210" height="76" rx="10"></rect>' +
+        '<text class="arena2-back-label" x="500" y="' + (backStageY + 38) + '">バックステージ</text>';
+
+      return '<svg viewBox="0 0 1000 ' + totalH + '" width="' + 1000 * ARENA_SS + '" height="' + totalH * ARENA_SS + '" role="img" aria-label="アリーナ座席表。ステージは3つだけです。上（最前）がメインステージ、その前にA帯からF帯までのブロックが野球場のフィールド形（ひし形）に広がり、一番後ろ（F帯の後ろ）の中央にバックステージがあります。アリーナ中央、C帯とD帯の境目の中央にはセンターステージがあり、花道はメインステージからセンターステージを通ってバックステージまで縦に結ぶ中央の1本と、センターステージを通る横1本だけ（中央の十字）です。中央の花道とセンターステージに重なるブロック（各帯の中央など）はありません。発券された座席は青色に光ります。">' +
+        "<defs>" +
+        '<filter id="seatGlow" x="-100%" y="-100%" width="300%" height="300%">' +
+        '<feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>' +
+        '<feFlood flood-color="#2563eb" flood-opacity="1"></feFlood>' +
+        '<feComposite in2="blur" operator="in"></feComposite>' +
+        "<feMerge><feMergeNode></feMergeNode><feMergeNode in=\"SourceGraphic\"></feMergeNode></feMerge>" +
+        "</filter></defs>" +
+        '<rect class="arena-bg" x="0" y="0" width="1000" height="' + totalH + '" rx="10"></rect>' +
+        paths + blocks + stages +
+        "</svg>";
+    }
+
+    // ---- 座席表（スタンド：1塁側／3塁側に分けた大きな平面図） ----
+    // 各側を横長の平面図として大きく描き、横スクロールで見る。
+    // 左がメインステージ側（外野側）、右が本塁側（ネット裏）になるよう通路を並べる。
+    // ブロック内は列×番号の格子で1席ずつ描き、上ほど前方（アリーナ側・列が小さい）。
+    function standGlowDefs() {
+      return "<defs>" +
+        '<filter id="standGlow" x="-100%" y="-100%" width="300%" height="300%">' +
+        '<feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>' +
+        '<feFlood flood-color="#2563eb" flood-opacity="1"></feFlood>' +
+        '<feComposite in2="blur" operator="in"></feComposite>' +
+        "<feMerge><feMergeNode></feMergeNode><feMergeNode in=\"SourceGraphic\"></feMergeNode></feMerge>" +
+        "</filter></defs>";
+    }
+
+    function renderStandSide(venue, data, pickedKeys, sideLabel, tsuuroOrder) {
+      const standSeats = data.seats.filter(seat => seat.zone === "stand");
+      const CELL_W = 24, CELL_H = 12, LABEL_W = 42, HEAD_H = 54;
+      const BLOCK_W = LABEL_W + 13 * CELL_W + 12;
+      const GAP_X = 16, MARGIN = 10;
+
+      const rowsByTsuuro = new Map();
+      let maxRows = 0;
+      for (const t of tsuuroOrder) {
+        const blockSeats = standSeats.filter(seat => seat.tsuuro === t);
+        const rowMap = new Map();
+        for (const seat of blockSeats) {
+          const key = seat.bandIndex + "|" + seat.row;
+          if (!rowMap.has(key)) rowMap.set(key, { bandIndex: seat.bandIndex, bandText: seat.bandText, row: seat.row, seats: [] });
+          rowMap.get(key).seats.push(seat);
+        }
+        const rows = [...rowMap.values()].sort((a, b) => a.bandIndex - b.bandIndex || a.row - b.row);
+        rowsByTsuuro.set(t, rows);
+        if (rows.length > maxRows) maxRows = rows.length;
+      }
+      const BLOCK_H = HEAD_H + maxRows * CELL_H + 10;
+      const COLS = tsuuroOrder.length;
+      const width = MARGIN * 2 + COLS * BLOCK_W + (COLS - 1) * GAP_X;
+      const titleH = 122;
+      const footH = 36;
+      const height = titleH + BLOCK_H + footH + MARGIN;
+
+      let out = "";
+      out += '<text class="stand2-section-title" x="' + MARGIN + '" y="34">' + sideLabel + "スタンド（平面図）</text>";
+      out += '<text class="stand2-section-sub" x="' + MARGIN + '" y="60">横にスライドして見られます。通路はステージ側から本塁側へ順に並んでいます。</text>';
+      // 向きの目安バー：左＝ステージ側（外野）、右＝本塁側（ネット裏）
+      out += '<rect class="stand2-orient-bar" x="' + MARGIN + '" y="72" width="' + (width - MARGIN * 2) + '" height="36" rx="8"></rect>';
+      out += '<text class="stand2-orient" x="' + (MARGIN + 14) + '" y="90" dominant-baseline="central">&#8592; メインステージ側（外野側）</text>';
+      out += '<text class="stand2-orient center" x="' + (width / 2) + '" y="90" dominant-baseline="central">アリーナ席は各ブロックの前方（上側）</text>';
+      out += '<text class="stand2-orient right" x="' + (width - MARGIN - 14) + '" y="90" dominant-baseline="central">本塁側（ネット裏・バックステージ前） &#8594;</text>';
+
+      let pathNormal = "", pathChaku = "", pathExecutive = "";
+      let pickedMarkup = "";
+
+      tsuuroOrder.forEach((tsuuro, idx) => {
+        const bx = MARGIN + idx * (BLOCK_W + GAP_X);
+        const by = titleH;
+        const rows = rowsByTsuuro.get(tsuuro) || [];
+        const blockSeats = standSeats.filter(seat => seat.tsuuro === tsuuro);
+        const hasPicked = blockSeats.some(seat => pickedKeys.has(seatKey(seat)));
+        const isExecutiveBlock = venue.id === "nagoya" && CHAKU_TSUURO.includes(tsuuro);
+        const isProduction = PRODUCTION_TSUURO.includes(tsuuro);
+        let sub = sideLabel;
+        if (tsuuro === 1 || tsuuro === 24) sub += "・ステージ寄り";
+        if (tsuuro === 12 || tsuuro === 13) sub += "・ネット裏";
+
+        let block = '<rect class="stand-block-bg' + (hasPicked ? " has-picked-seat" : "") + (isExecutiveBlock ? " is-executive" : "") + (isProduction ? " is-production" : "") +
+          '" x="' + bx + '" y="' + by + '" width="' + BLOCK_W + '" height="' + BLOCK_H + '" rx="6"></rect>';
+        block += '<text class="stand2-block-title" x="' + (bx + BLOCK_W / 2) + '" y="' + (by + 27) + '">' + tsuuro + "通路</text>";
+        block += '<text class="stand2-block-sub" x="' + (bx + BLOCK_W / 2) + '" y="' + (by + 47) + '">' + sub + "</text>";
+
+        let prevBand = -1;
+        rows.forEach((rowInfo, ri) => {
+          const cy = by + HEAD_H + ri * CELL_H;
+          if (rowInfo.bandIndex !== prevBand) {
+            prevBand = rowInfo.bandIndex;
+            if (ri > 0) block += '<line x1="' + (bx + 4) + '" y1="' + cy.toFixed(1) + '" x2="' + (bx + BLOCK_W - 4) + '" y2="' + cy.toFixed(1) + '" stroke="#cbb8ea" stroke-width="1"></line>';
+          }
+          const rowPicked = rowInfo.seats.some(seat => pickedKeys.has(seatKey(seat)));
+          const showLabel = ri === 0 || ri === rows.length - 1 || (rowInfo.row % 5 === 0) || rowPicked;
+          if (showLabel) {
+            block += '<text class="stand2-row-label' + (rowPicked ? " picked-row" : "") + '" x="' + (bx + LABEL_W / 2) + '" y="' + (cy + CELL_H / 2) + '">' + rowInfo.row + "</text>";
+          }
+          for (const seat of rowInfo.seats) {
+            const cx = bx + LABEL_W + (seat.number - 1) * CELL_W;
+            if (pickedKeys.has(seatKey(seat))) {
+              pickedMarkup += '<rect class="stand-seat-picked" x="' + cx.toFixed(1) + '" y="' + cy.toFixed(1) + '" width="' + (CELL_W - 2) + '" height="' + (CELL_H - 1.6) + '" rx="2">' +
+                "<title>" + formatSeat(venue, seat).main + "</title></rect>";
+            } else {
+              const seg = "M" + cx.toFixed(1) + " " + cy.toFixed(1) + " h" + (CELL_W - 2) + " v" + (CELL_H - 1.6) + " h-" + (CELL_W - 2) + " Z ";
+              if (seat.chaku) pathChaku += seg;
+              else if (seat.executive) pathExecutive += seg;
+              else pathNormal += seg;
+            }
+          }
+        });
+        out += block;
+      });
+
+      out += '<path class="stand-seat" d="' + pathNormal + '"></path>';
+      if (pathExecutive) out += '<path class="stand-seat-executive" d="' + pathExecutive + '"></path>';
+      if (pathChaku) out += '<path class="stand-seat-chaku" d="' + pathChaku + '"></path>';
+      out += pickedMarkup;
+      out += '<text class="stand2-foot" x="' + MARGIN + '" y="' + (titleH + BLOCK_H + 26) + '">各ブロック： 上側が前方（アリーナ側・列が小さい）／ 下側が後方（列が大きい）</text>';
+
+      return '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + sideLabel + 'スタンド平面図。左がメインステージ側（外野側）、右が本塁側（ネット裏）です。通路ごとのブロックを1席ずつ格子状に表示し、発券された座席は青色に光ります。">' +
+        standGlowDefs() +
+        '<rect class="arena-bg" x="0" y="0" width="' + width + '" height="' + height + '" rx="10"></rect>' +
+        out +
+        "</svg>";
+    }
+
+    // ---- ズーム／パンビューア ----
+    // 横スクロールではなく、ドラッグで移動し、＋／−ボタンとピンチで拡大・縮小する。
+    function zoomBlock(title, svg, fit, baseMul) {
+      return '<div><p class="map-scroll-hint"><span>' + title + '</span><span class="zoom-pct"></span></p>' +
+        '<div class="zoom-view" data-fit="' + fit + '" data-base="' + (baseMul || 3.05) + '"><div class="zoom-stage">' + svg + "</div>" +
+        '<div class="zoom-bar">' +
+        '<button type="button" class="zoom-btn" data-act="out" aria-label="縮小">−</button>' +
+        '<button type="button" class="zoom-btn zoom-reset" data-act="reset">100%に戻す</button>' +
+        '<button type="button" class="zoom-btn" data-act="in" aria-label="拡大">＋</button>' +
+        "</div></div></div>";
+    }
+
+    function initZoomView(view) {
+      const stage = view.querySelector(".zoom-stage");
+      const svg = stage ? stage.querySelector("svg") : null;
+      if (!svg) return;
+      const wrap = view.parentElement;
+      const pct = wrap ? wrap.querySelector(".zoom-pct") : null;
+      let scale = 1, tx = 0, ty = 0, whole = 1, base = 1;
+      let interacted = false; // ユーザーが自分で移動・拡大縮小したら true
+      let lastVw = 0, lastVh = 0; // 初期配置をした時点の枠サイズ
+
+      // コンテンツの実寸はレイアウト実測（stage.offsetWidth）には頼らない。
+      // 実測値は、スーパーサンプリングで巨大化したSVG（例：スタンド全体図は
+      // viewBoxの3倍＝3144px幅）だとモバイルWebViewで実際の描画サイズと
+      // ずれることがあり、そのずれがそのまま拡大率を相殺して「100%のはずが
+      // フィット以下に小さく表示される」逆転の原因になる。代わりに、SVGの
+      // width/height属性（＝viewBox × SS倍率）から決定的に割り出す。
+      // さらにステージ要素自体にも同じ寸法を明示し、レイアウト上の大きさと
+      // 計算上の大きさが常に一致するようにする（アリーナ図と同じ仕組み）。
+      const vb0 = svg.viewBox.baseVal;
+      const contentW = parseFloat(svg.getAttribute("width")) || vb0.width;
+      const contentH = parseFloat(svg.getAttribute("height")) || vb0.height;
+      stage.style.width = contentW + "px";
+      stage.style.height = contentH + "px";
+      function contentSize() {
+        return { w: contentW, h: contentH };
+      }
+      function computeFits() {
+        const size = contentSize();
+        whole = Math.min(view.clientWidth / size.w, view.clientHeight / size.h);
+        // 100%＝全体表示に対する基準倍率（data-base）の大きさ（初期表示）。
+        // アリーナ図は全体表示そのもの（倍率1）を100%とし、全体が枠内に
+        // 収まって中心に表示される。スタンド全体図は145%相当を100%とする
+        // （基準倍率は各ビューが data-base で指定する）。
+        // この倍率を下限にするので、縮小しても図のまわりに白い余白は出ない。
+        const mul = parseFloat(view.getAttribute("data-base")) || 3.05;
+        base = whole * mul;
+      }
+      function clampPos() {
+        // 移動範囲をコンテンツの端までに厳密に制限する：
+        // コンテンツが枠より大きい軸では端より先（白紙部分）へは動かせず、
+        // 小さい軸では中央に固定する。
+        const vw = view.clientWidth, vh = view.clientHeight;
+        const size = contentSize();
+        const cw = size.w * scale, ch = size.h * scale;
+        tx = cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, tx));
+        ty = ch <= vh ? (vh - ch) / 2 : Math.min(0, Math.max(vh - ch, ty));
+      }
+      function apply() {
+        clampPos();
+        stage.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+        if (pct) pct.textContent = "拡大 " + Math.round(scale / base * 100) + "%";
+      }
+      // 初期表示：基準倍率（＝新しい100%）で開き、図の中心が枠の中心に
+      // ちょうど一致する位置に置く。apply() のクランプで端より先には
+      // 行かないため、開いた時点で座席表の内容が必ず枠の中に映る。
+      function fitInitial() {
+        if (!view.clientWidth || !view.clientHeight) return;
+        computeFits();
+        scale = base;
+        const size = contentSize();
+        tx = (view.clientWidth - size.w * scale) / 2;
+        ty = (view.clientHeight - size.h * scale) / 2;
+        lastVw = view.clientWidth;
+        lastVh = view.clientHeight;
+        apply();
+      }
+      function zoomAt(cx, cy, factor) {
+        computeFits();
+        // 上限は表示1200%相当（基準倍率の12倍）。＋ボタン・ピンチ・ホイール
+        // すべて同じ上限で止まり、％表示は上限までそのまま追随する。
+        const next = Math.min(base * 12, Math.max(base, scale * factor));
+        const k = next / scale;
+        tx = cx - (cx - tx) * k;
+        ty = cy - (cy - ty) * k;
+        scale = next;
+        apply();
+      }
+
+      view.querySelectorAll(".zoom-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const act = btn.getAttribute("data-act");
+          if (act === "in") { interacted = true; zoomAt(view.clientWidth / 2, view.clientHeight / 2, 1.45); }
+          else if (act === "out") { interacted = true; zoomAt(view.clientWidth / 2, view.clientHeight / 2, 1 / 1.45); }
+          else { interacted = false; fitInitial(); }
+        });
+      });
+
+      const pointers = new Map();
+      let lastDist = 0;
+      view.addEventListener("pointerdown", e => {
+        if (e.target.closest(".zoom-bar")) return;
+        interacted = true;
+        view.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const p = [...pointers.values()];
+          lastDist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+        }
+      });
+      view.addEventListener("pointermove", e => {
+        if (!pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          tx += e.clientX - prev.x;
+          ty += e.clientY - prev.y;
+          apply();
+        } else if (pointers.size === 2) {
+          const p = [...pointers.values()];
+          const dist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+          const rect = view.getBoundingClientRect();
+          const midX = (p[0].x + p[1].x) / 2 - rect.left;
+          const midY = (p[0].y + p[1].y) / 2 - rect.top;
+          if (lastDist > 0 && dist > 0) zoomAt(midX, midY, dist / lastDist);
+          lastDist = dist;
+        }
+      });
+      const endPointer = e => { pointers.delete(e.pointerId); };
+      view.addEventListener("pointerup", endPointer);
+      view.addEventListener("pointercancel", endPointer);
+      view.addEventListener("wheel", e => {
+        e.preventDefault();
+        interacted = true;
+        const rect = view.getBoundingClientRect();
+        zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+      }, { passive: false });
+
+      // 初期化：結果カードが表示される前は枠の幅・高さが 0 になるため、
+      // 両方とも測れるようになるまで次フレームで再試行する。
+      function tryInit() {
+        if (view.clientWidth && view.clientHeight) fitInitial();
+        else requestAnimationFrame(tryInit);
+      }
+      tryInit();
+      // 表示直後はレイアウトがまだ落ち着いていないことがあるため、枠の
+      // サイズ変化を監視し、ユーザーがまだ触っていなければ初期配置を
+      // 測り直してやり直す（触った後は位置を勝手に動かさない）。
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(() => {
+          if (interacted) return;
+          if (!view.clientWidth || !view.clientHeight) return;
+          if (view.clientWidth !== lastVw || view.clientHeight !== lastVh) fitInitial();
+        }).observe(view);
+      }
+    }
+
+    function initZoomViews() {
+      document.querySelectorAll(".zoom-view").forEach(initZoomView);
+    }
+
+    // ---- 座席表（スタンド：ドームを真上から見た円形全体図） ----
+    // 上がメインステージ側（外野側）、下がネット裏（本塁側）。
+    // 通路1・24がステージ寄り、11〜14通路がネット裏に来るよう円周上に並べる。
+    // SVGは viewBox の3倍の実寸で描く（スーパーサンプリング）：新しい
+    // 100%（全体表示の145%相当）の時点でラスタライズが粗くならず、席の粒が
+    // 潰れずベクター相当の鮮明さを保つよう、基準倍率に対して十分な内部
+    // 解像度を確保する。倍率をアリーナ図（ARENA_SS=2）と同じオーダーに
+    // 抑えるのは、過大な実寸（旧：6倍＝6288px幅）がモバイルWebViewで
+    // レイアウト実測とずれて拡大を相殺してしまうのを避けるため。ズーム
+    // 計算側も実測ではなくSVG属性サイズ基準に統一してある（initZoomView）。
+    const STAND_SS = 3;
+    function polarPoint(cx, cy, r, deg) {
+      const rad = deg * Math.PI / 180;
+      return [cx + r * Math.sin(rad), cy - r * Math.cos(rad)];
+    }
+    function sectorPath(cx, cy, r1, r2, a1, a2) {
+      const p1 = polarPoint(cx, cy, r2, a1);
+      const p2 = polarPoint(cx, cy, r2, a2);
+      const p3 = polarPoint(cx, cy, r1, a2);
+      const p4 = polarPoint(cx, cy, r1, a1);
+      const laf = (a2 - a1) > 180 ? 1 : 0;
+      return "M" + p1[0].toFixed(1) + " " + p1[1].toFixed(1) +
+        " A" + r2 + " " + r2 + " 0 " + laf + " 1 " + p2[0].toFixed(1) + " " + p2[1].toFixed(1) +
+        " L" + p3[0].toFixed(1) + " " + p3[1].toFixed(1) +
+        " A" + r1 + " " + r1 + " 0 " + laf + " 0 " + p4[0].toFixed(1) + " " + p4[1].toFixed(1) + " Z";
+    }
+
+    function renderStandCircle(venue, data, assignedSeats) {
+      const pickedStandSeats = assignedSeats.filter(seat => seat.zone === "stand");
+      // 特別席は独立した図にはせず、スタンド全体図の中に実際の位置の
+      // 小さなエリアとして描く。抽選プール上もスタンド側の一部として扱う
+      // （確率は従来どおり席数比例のまま）。
+      const pickedSpecialSeats = assignedSeats.filter(seat => seat.zone === "special");
+      // 各行（通路×段×列）の実際の席数。列の弧を1席ずつに区切る分割数と、
+      // 発券席セルの弧方向の位置を割り出すために使う。
+      const rowSeatCounts = new Map();
+      for (const s of data.seats) {
+        if (s.zone !== "stand") continue;
+        const k = s.tsuuro + "|" + s.bandIndex + "|" + s.row;
+        rowSeatCounts.set(k, (rowSeatCounts.get(k) || 0) + 1);
+      }
+      const CX = 500, CY = 500, R_IN = 285, R_OUT = 462;
+      // 元サイトの全体図のように、1塁側＝緑系／3塁側＝オレンジ系で色分けし、
+      // 段（バンド）ごとに濃さを変える。席は列ごとの細い弧の線でびっしり描く。
+      const fillsFirst = ["#4e9a51", "#63b368", "#7cc47f", "#9ad69b"];
+      const fillsThird = ["#d96f26", "#e8873d", "#f29f56", "#f8b878"];
+      const nb = venue.bands.length;
+      const gap = 8;
+      const thick = (R_OUT - R_IN - (nb - 1) * gap) / nb;
+      const startAngle = 32;
+      const step = 296 / 24;
+      // 1席の粒の大きさ：角度方向は席ピッチの88%、半径方向は列ピッチの84%。
+      // 発券席セルもまったく同じ割合で描くので、印は他の席の粒と同サイズになる。
+      const SEAT_ANG_FRAC = 0.88;
+      const SEAT_RAD_FRAC = 0.84;
+
+      const pickedTsuuros = new Set(pickedStandSeats.map(seat => seat.tsuuro));
+      // 京セラのビスタルームがある場合は、スタンドリングの外側に階ごとの
+      // 薄いリング（各階＝座席2列分ほどの厚み）を沿わせるぶん、通路番号
+      // バッジはそのさらに外側へ逃がす。リングは内側から6階・7階・8階。
+      const hasVista = data.seats.some(seat => seat.zone === "special" && seat.kind === "vista");
+      const VISTA_R1 = R_OUT + 10;
+      const VISTA_RING_T = 16, VISTA_RING_GAP = 3;
+      const vistaRingR = floor => {
+        const r1 = VISTA_R1 + (floor - 6) * (VISTA_RING_T + VISTA_RING_GAP);
+        return { r1, r2: r1 + VISTA_RING_T };
+      };
+      const VISTA_ROUT = VISTA_R1 + 3 * VISTA_RING_T + 2 * VISTA_RING_GAP;
+      const badgeR = hasVista ? VISTA_ROUT + 30 : R_OUT + 34;
+      let sectors = "", seatGrains = "", labels = "", blockOutlines = "";
+      for (let t = 1; t <= 24; t++) {
+        const a1 = startAngle + (t - 1) * step + 0.4;
+        const a2 = startAngle + t * step - 0.4;
+        const mid = (a1 + a2) / 2;
+        const fills = t <= 12 ? fillsFirst : fillsThird;
+        for (let b = 0; b < nb; b++) {
+          const r1 = R_IN + b * (thick + gap);
+          const r2 = r1 + thick;
+          let fill = fills[b % fills.length];
+          if (PRODUCTION_TSUURO.includes(t)) fill = "#9a86b8";
+          if (CHAKU_TSUURO.includes(t) && b === 0) fill = "#a87f16";
+          sectors += '<path d="' + sectorPath(CX, CY, r1, r2, a1, a2) + '" fill="' + fill + '" stroke="#ffffff" stroke-width="1.5"></path>';
+          // 席の粒：破線の弧ではなく、1席ごとに塗りの小片（扇形セグメント）
+          // として描く。席と席の間にはピッチの14%ぶんの隙間を空け、半径方向
+          // にも列ピッチの20%ぶんの隙間を空けるので、拡大しても線が潰れたり
+          // ぼやけたりせず、1席ずつの区切りがくっきり分かる。全席ぶんの小片は
+          // 1本のパスにまとめて描くので描画は軽いままにする。
+          const rowCount = venue.bands[b].to - venue.bands[b].from + 1;
+          const rowThick = thick / rowCount;
+          const spanA1 = a1 + 1.2, spanA2 = a2 - 1.2;
+          for (let ri = 0; ri < rowCount; ri++) {
+            const rowNum = venue.bands[b].from + ri;
+            const count = rowSeatCounts.get(t + "|" + b + "|" + rowNum) || venue.bands[b].nums;
+            const rr = r1 + (ri + 0.5) * rowThick;
+            const gr1 = rr - rowThick * SEAT_RAD_FRAC / 2;
+            const gr2 = rr + rowThick * SEAT_RAD_FRAC / 2;
+            for (let n = 0; n < count; n++) {
+              const ga1 = spanA1 + (spanA2 - spanA1) * (n / count);
+              const ga2 = spanA1 + (spanA2 - spanA1) * ((n + SEAT_ANG_FRAC) / count);
+              const q1 = polarPoint(CX, CY, gr2, ga1);
+              const q2 = polarPoint(CX, CY, gr2, ga2);
+              const q3 = polarPoint(CX, CY, gr1, ga2);
+              const q4 = polarPoint(CX, CY, gr1, ga1);
+              seatGrains += "M" + q1[0].toFixed(1) + " " + q1[1].toFixed(1) +
+                "L" + q2[0].toFixed(1) + " " + q2[1].toFixed(1) +
+                "L" + q3[0].toFixed(1) + " " + q3[1].toFixed(1) +
+                "L" + q4[0].toFixed(1) + " " + q4[1].toFixed(1) + "Z";
+            }
+          }
+        }
+        // 発券した通路のブロックは、アリーナ席と同様に周り（外周の輪郭）
+        // だけを青の枠線で囲む。ブロックの塗り色は通常のまま変えず、
+        // 発光（グロー）も付けない、枠線のみ。
+        if (pickedTsuuros.has(t)) {
+          blockOutlines += '<path class="stand-picked-outline" d="' + sectorPath(CX, CY, R_IN, R_OUT, a1, a2) + '"></path>';
+        }
+        // 通路番号は白丸バッジに大きく表示する（発券の有無で色は変えない）。
+        // バッジは座席エリアの上には置かず、各ブロックの外側（スタンド外周の
+        // さらに外側の余白）に、そのブロックと同じ角度で並べる。ブロックの
+        // 外周（R_OUT）からバッジの内側の縁まで少し間を空け、席の粒や発券席
+        // セルには一切重ならないようにする。
+        const lp = polarPoint(CX, CY, badgeR, mid);
+        labels += '<circle class="stand-badge-circle" cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="23"></circle>' +
+          '<text class="stand-badge-text" x="' + lp[0].toFixed(1) + '" y="' + lp[1].toFixed(1) + '">' + t + "</text>";
+      }
+
+      // 発券した席は、その列・その席番号にちょうど一致する1席分のセル
+      // （扇形の小片）だけを青で塗る。印は他の席の粒とまったく同じ
+      // 大きさにする：角度幅は席ピッチの SEAT_ANG_FRAC 倍、半径方向の
+      // 厚みは列ピッチの SEAT_RAD_FRAC 倍で、粒と同じ中心半径に置く。
+      // 縁取りやハローで膨らませることはしない。
+      // ブロック自体は塗り色を変えず、外周だけに青の枠線を付ける
+      // （上の blockOutlines、アリーナ席のブロック枠と同じ見せ方）。
+      let seatCells = "";
+      for (const s of pickedStandSeats) {
+        const sa1 = startAngle + (s.tsuuro - 1) * step + 0.4 + 1.2;
+        const sa2 = startAngle + s.tsuuro * step - 0.4 - 1.2;
+        const count = rowSeatCounts.get(s.tsuuro + "|" + s.bandIndex + "|" + s.row) || 1;
+        const cellA1 = sa1 + (sa2 - sa1) * ((s.number - 1) / count);
+        const cellA2 = sa1 + (sa2 - sa1) * ((s.number - 1 + SEAT_ANG_FRAC) / count);
+        const band = venue.bands[s.bandIndex];
+        const bandRows = band.to - band.from + 1;
+        const rowThick = thick / bandRows;
+        const r1 = R_IN + s.bandIndex * (thick + gap) + (s.row - band.from) * rowThick;
+        const rowCenterR = r1 + rowThick / 2;
+        const cellR1 = rowCenterR - rowThick * SEAT_RAD_FRAC / 2;
+        const cellR2 = rowCenterR + rowThick * SEAT_RAD_FRAC / 2;
+        seatCells += '<path class="stand-picked-cell" d="' + sectorPath(CX, CY, cellR1, cellR2, cellA1, cellA2) +
+          '"><title>' + formatSeat(venue, s).main + "（あなたの席）</title></path>";
+      }
+
+      // ---- 列番号ラベル（リング両端のブロックだけ・段ごとの先頭列） ----
+      // 列番号は、スタンドのリングの両端にあるブロック（メインステージ
+      // 寄りの1塁側の端＝1通路と、3塁側の端＝24通路）にだけ付ける。
+      // それ以外のブロックには一切付けない。各端ブロックでは、段
+      // （バンド）ごとに、その段の開始列番号を1つずつ置くので、段の
+      // 数だけ（2〜4個）のラベルが半径方向に並ぶ（アリーナ図の端の
+      // 列番号のような見え方）。
+      // ラベルの置き場所：半径はその段の先頭（内側の端＝最初の列の
+      // 中心半径）に合わせて段ごとの高さを保ったまま、角度だけを
+      // ブロックの扇形の外側へずらし、ステージ側の切れ目の隙間に
+      // 置く。ずらす量はラベルの文字幅の半分＋余白ぶんをその半径での
+      // 角度に換算したものなので、文字の端が扇形の縁から必ず少し
+      // 離れ、席の粒には重ならない。通路番号バッジは外周のさらに
+      // 外側（R_OUT + 34・ブロック中央の角度）にあるため、角度も
+      // 半径も離れていて重ならない。
+      // 例外：福岡の外野BOX席エリアは切れ目の隙間の外側の半径帯
+      // （r 386〜456）まで広がっているため、最外側の段のラベルは
+      // 隙間側へずらしてもBOX席の粒に重なってしまう。その場合は
+      // 同じ角度のままリングの外側へ逃がす。そこはバッジ（ブロック
+      // 中央の角度）とも角度が離れていて重ならない。京セラでは
+      // ビスタリングとバッジが外側にあるため、逃がし先もその外側にする。
+      // 列番号は会場の実際の列範囲から取る：通し番号の会場（福岡
+      // 1列／20列／40列、名古屋1列／21列／39列）は数字だけ、段ごとに
+      // 番号が振り直される会場（東京：1階 1列／2階 1列、大阪：下段
+      // 1列／上段 1列）は段名も付け、名古屋の最外側の段は5階のため
+      // 「5階 51列」と表示する。
+      const numberingRestarts = venue.bands.some((b, i) => i > 0 && b.from <= venue.bands[i - 1].to);
+      const shortBandText = text => text.replace(/スタンド/g, "");
+      function rowGuideLabel(band, row) {
+        if (numberingRestarts || band.floor) return shortBandText(band.text) + " " + row + "列";
+        return row + "列";
+      }
+      // ラベル文字列のおおよその幅（10.5px・太字想定）：半角数字は
+      // 約6.3px、空白は約3.5px、全角文字は約10.5pxとして見積もる。
+      function rowGuideWidth(text) {
+        let w = 0;
+        for (const ch of text) w += /[0-9]/.test(ch) ? 6.3 : ch === " " ? 3.5 : 10.5;
+        return w;
+      }
+      // 特別席エリア（ビスタルームの帯を除く）の扇形範囲。ラベルの
+      // 候補位置がこの範囲（余白付き）に入る場合は外側へ逃がす。
+      // specialAreaGeometry はこの関数の後方で定義される関数宣言
+      // （巻き上げられるため、ここから呼び出せる）。
+      const specialGeos = [];
+      {
+        const seenGeo = new Set();
+        for (const seat of data.seats) {
+          if (seat.zone !== "special" || seat.kind === "vista") continue;
+          const gk = seat.kind + "|" + (seat.side || "");
+          if (seenGeo.has(gk)) continue;
+          seenGeo.add(gk);
+          specialGeos.push(specialAreaGeometry(seat.kind, seat.side));
+        }
+      }
+      let rowGuides = "";
+      for (const endTsuuro of [1, 24]) {
+        const ea1 = startAngle + (endTsuuro - 1) * step + 0.4;
+        const ea2 = startAngle + endTsuuro * step - 0.4;
+        // 扇形のステージ側の縁と、隙間へずらす向き（1通路は角度の
+        // 小さい側、24通路は大きい側がステージ側の切れ目になる）
+        const fanEdge = endTsuuro === 1 ? ea1 : ea2;
+        const dir = endTsuuro === 1 ? -1 : 1;
+        venue.bands.forEach((band, b) => {
+          const bandR1 = R_IN + b * (thick + gap);
+          const bandRowCount = band.to - band.from + 1;
+          const bandRowThick = thick / bandRowCount;
+          // 半径はその段の先頭（内側の端）：最初の列の中心半径に合わせる
+          const labelR = bandR1 + bandRowThick / 2;
+          const text = rowGuideLabel(band, band.from);
+          const halfW = rowGuideWidth(text) / 2;
+          // 文字の内側の端が扇形の縁から約10px離れる角度まで外へずらす
+          const labelAng = fanEdge + dir * (halfW + 10) / labelR * 180 / Math.PI;
+          let pt = polarPoint(CX, CY, labelR, labelAng);
+          // 候補が特別席エリア（余白付き）に入る場合は、同じ角度の
+          // ままリングの外側の余白へ逃がす
+          const angMargin = (halfW + 8) / labelR * 180 / Math.PI;
+          const blocked = specialGeos.some(geo =>
+            labelAng >= geo.a1 - angMargin && labelAng <= geo.a2 + angMargin &&
+            labelR >= geo.r1 - 12 && labelR <= geo.r2 + 12);
+          if (blocked) pt = polarPoint(CX, CY, hasVista ? badgeR + 48 : R_OUT + 20, labelAng);
+          rowGuides += '<text class="stand-row-guide" x="' + pt[0].toFixed(1) + '" y="' + pt[1].toFixed(1) + '">' + text + "</text>";
+        });
+      }
+
+      // ---- 特別席エリア（スタンド全体図の中に描く） ----
+      // 配置は実物の座席図に合わせる：フィールドシート／
+      // コカ・コーラシート／エキサイトシートは1・3塁側の
+      // 内側最前列（フィールドレベル）で、名古屋のフィールドシートは
+      // フィールド寄りの縁のまま。一方、名古屋のアリーナシートは
+      // フィールドシートの背後ではなく、2番通路（1塁側）・23番通路
+      // （3塁側）の下あたりにあり、フィールドとは繋がっていないため、
+      // フィールドシートから離して（隙間を空けて）その位置に描く。
+      // ダイヤモンドボックス／チャンピオンシートはネット裏
+      // （下側中央）、めんたいこBOX／アジフライBOXは外野側（上部）。
+      const SPECIAL_AREA_FILL = {
+        field: "#2e7d46", arenaSheet: "#6aa84f", cocacola: "#b0503c",
+        excite: "#3c6fb0",
+        diamond: "#7a5fb0", champion: "#a8892f",
+        mentaiko: "#d96f26", ajifly: "#dfa51f",
+        vista: "#8a63b8", balcony: "#e8a33d"
+      };
+      function specialAreaGeometry(kind, side) {
+        if (kind === "balcony") {
+          // バルコニー席（東京のみ）：ネット裏側（下側中央）で、1階スタンドと
+          // 2階スタンドの境目にあたる半径帯に、1塁側（右下）と3塁側（左下）
+          // の2つの扇形エリアとして描く。
+          return side === "1塁側"
+            ? { a1: 138, a2: 179, r1: 352, r2: 392 }
+            : { a1: 181, a2: 222, r1: 352, r2: 392 };
+        }
+        if (kind === "diamond") return { a1: 167, a2: 193, r1: 232, r2: 254 };
+        if (kind === "champion") return { a1: 164, a2: 196, r1: 257, r2: 279 };
+        if (kind === "mentaiko" || kind === "ajifly") {
+          if (side === "1塁側") return kind === "mentaiko" ? { a1: 4, a2: 17, r1: 386, r2: 456 } : { a1: 19, a2: 30, r1: 386, r2: 456 };
+          return kind === "mentaiko" ? { a1: 343, a2: 356, r1: 386, r2: 456 } : { a1: 330, a2: 341, r1: 386, r2: 456 };
+        }
+        if (kind === "arenaSheet") {
+          // アリーナシート（名古屋のみ）：実物の座席表ではフィールドシートの
+          // 背後ではなく、2番通路（1塁側）と23番通路（3塁側）の下あたりに
+          // あり、フィールド（フィールドシート）とは繋がっていない。
+          // そのため角度はフィールドシート（中心102度／258度）から大きく
+          // 離し、各通路の扇形の真下（半径方向の内側）に合わせる：
+          // 2番通路の中心角は startAngle + 1.5 * step = 50.5度、
+          // 23番通路の中心角は startAngle + 22.5 * step = 309.5度。
+          // 半径もフィールドシート（234〜256）と重ならない帯（252〜276）に
+          // 置き、スタンドリング（内周285）との間にも隙間を空ける。
+          const aCenter = side === "1塁側" ? 50.5 : 309.5;
+          return { a1: aCenter - 12, a2: aCenter + 12, r1: 252, r2: 276 };
+        }
+        const center = side === "1塁側" ? 102 : 258;
+        if (kind === "field") return { a1: center - 14, a2: center + 14, r1: 234, r2: 256 };
+        return { a1: center - 14, a2: center + 14, r1: 238, r2: 281 };
+      }
+      const specialGroups = new Map();
+      for (const seat of data.seats) {
+        if (seat.zone !== "special") continue;
+        const key = seat.kind + "|" + (seat.side || "");
+        if (!specialGroups.has(key)) specialGroups.set(key, { kind: seat.kind, label: seat.label, side: seat.side, seats: [] });
+        specialGroups.get(key).seats.push(seat);
+      }
+      const pickedSpecialKeys = new Set(pickedSpecialSeats.map(seatKey));
+      let specialMarkup = "";
+      let vistaGroup = null;
+      for (const group of specialGroups.values()) {
+        // ビスタルームは扇形エリアではなく、スタンド外周に沿った階ごとの
+        // 薄いリングとして別に描く（下の専用ブロック参照）。
+        if (group.kind === "vista") { vistaGroup = group; continue; }
+        const geo = specialAreaGeometry(group.kind, group.side);
+        const isBox = group.kind === "mentaiko" || group.kind === "ajifly";
+        const fill = SPECIAL_AREA_FILL[group.kind] || "#7a6a99";
+        const groupPicked = group.seats.some(seat => pickedSpecialKeys.has(seatKey(seat)));
+        specialMarkup += '<path d="' + sectorPath(CX, CY, geo.r1, geo.r2, geo.a1, geo.a2) + '" fill="' + fill + '" stroke="#ffffff" stroke-width="1.5"></path>';
+        // 席の粒と発券セル：格子席は 列→半径方向／番→角度方向、
+        // BOX席は BOX→角度方向／席番号→半径方向 に割り当てる。
+        const rowKeys = [];
+        const rowMap = new Map();
+        for (const seat of group.seats) {
+          const rk = isBox ? seat.unit : seat.row;
+          if (!rowMap.has(rk)) { rowMap.set(rk, []); rowKeys.push(rk); }
+          rowMap.get(rk).push(seat);
+        }
+        rowKeys.sort((a, b) => a - b);
+        const spanA1 = geo.a1 + 0.8, spanA2 = geo.a2 - 0.8;
+        let grains = "", cells = "";
+        rowKeys.forEach((rk, ri) => {
+          const rowSeats = rowMap.get(rk).slice().sort((a, b) => a.number - b.number);
+          const count = rowSeats.length;
+          for (const seat of rowSeats) {
+            let cA1, cA2, cR1, cR2;
+            if (isBox) {
+              cA1 = spanA1 + (spanA2 - spanA1) * (ri / rowKeys.length);
+              cA2 = spanA1 + (spanA2 - spanA1) * ((ri + SEAT_ANG_FRAC) / rowKeys.length);
+              const rc = geo.r1 + (seat.number - 0.5) * (geo.r2 - geo.r1) / 6;
+              const th = (geo.r2 - geo.r1) / 6 * SEAT_RAD_FRAC;
+              cR1 = rc - th / 2; cR2 = rc + th / 2;
+            } else {
+              const rc = geo.r1 + (ri + 0.5) * (geo.r2 - geo.r1) / rowKeys.length;
+              const th = (geo.r2 - geo.r1) / rowKeys.length * SEAT_RAD_FRAC;
+              cR1 = rc - th / 2; cR2 = rc + th / 2;
+              cA1 = spanA1 + (spanA2 - spanA1) * ((seat.number - 1) / count);
+              cA2 = spanA1 + (spanA2 - spanA1) * ((seat.number - 1 + SEAT_ANG_FRAC) / count);
+            }
+            const d = sectorPath(CX, CY, cR1, cR2, cA1, cA2);
+            if (pickedSpecialKeys.has(seatKey(seat))) {
+              cells += '<path class="stand-picked-cell" d="' + d + '"><title>' + formatSeat(venue, seat).main + "（あなたの席）</title></path>";
+            } else {
+              const q1 = polarPoint(CX, CY, cR2, cA1), q2 = polarPoint(CX, CY, cR2, cA2);
+              const q3 = polarPoint(CX, CY, cR1, cA2), q4 = polarPoint(CX, CY, cR1, cA1);
+              grains += "M" + q1[0].toFixed(1) + " " + q1[1].toFixed(1) + "L" + q2[0].toFixed(1) + " " + q2[1].toFixed(1) +
+                "L" + q3[0].toFixed(1) + " " + q3[1].toFixed(1) + "L" + q4[0].toFixed(1) + " " + q4[1].toFixed(1) + "Z";
+            }
+          }
+        });
+        specialMarkup += '<path class="stand-seat-grains" d="' + grains + '"></path>';
+        if (groupPicked) {
+          specialMarkup += '<path class="stand-picked-outline" d="' + sectorPath(CX, CY, geo.r1, geo.r2, geo.a1, geo.a2) + '"></path>';
+        }
+        specialMarkup += cells;
+        const lp = polarPoint(CX, CY, (geo.r1 + geo.r2) / 2, (geo.a1 + geo.a2) / 2);
+        specialMarkup += '<text class="special-area-label" x="' + lp[0].toFixed(1) + '" y="' + lp[1].toFixed(1) + '">' + group.label + "</text>";
+      }
+
+      // ---- ビスタルーム（京セラのみ・6〜8階） ----
+      // 実物の配置どおり、スタンドリングの外側に沿わせて内野側の弧
+      // （1塁側上部→ネット裏→3塁側）だけに描く。外野側（上部・
+      // スコアボード側＝メインステージ側の切れ目）には置かない。
+      // 階ごとに薄いリングを1本ずつ（内側から6階・7階・8階、各階の
+      // 厚みは座席2列分程度）沿わせ、各部屋を弧に沿ったセルに区切って
+      // 号室番号を小さく入れる。部屋は号室の若い順に1塁側上部から弧に
+      // 沿って並べる（8階なら801→…→817→818→…→842→…→854）。
+      // 各部屋の中は席の粒を2段（半径方向）×4列（角度方向）で置き、
+      // 発券された席はその1席分だけが他の席と同じ大きさで青く塗られ、
+      // その部屋のセルの周りに青枠が付く（他の特別席と同じ扱い）。
+      if (vistaGroup) {
+        const VISTA_FILLS = { 6: "#9678c2", 7: "#8663b4", 8: "#7553a5" };
+        const vSpanA1 = startAngle + 0.5, vSpanA2 = startAngle + 296 - 0.5;
+        const vistaFloorsSeen = [...new Set(vistaGroup.seats.map(seat => seat.floor || Math.floor(seat.room / 100)))].sort((a, b) => a - b);
+        let vm = "";
+        for (const floor of vistaFloorsSeen) {
+          const ring = vistaRingR(floor);
+          const ringMidR = (ring.r1 + ring.r2) / 2;
+          const floorSeats = vistaGroup.seats.filter(seat => (seat.floor || Math.floor(seat.room / 100)) === floor);
+          const rooms = [...new Set(floorSeats.map(seat => seat.room))].sort((a, b) => a - b);
+          const roomSpan = (vSpanA2 - vSpanA1) / rooms.length;
+          rooms.forEach((room, ri) => {
+            const cA1 = vSpanA1 + ri * roomSpan + 0.25;
+            const cA2 = vSpanA1 + (ri + 1) * roomSpan - 0.25;
+            const roomSeats = floorSeats.filter(seat => seat.room === room).slice().sort((a, b) => a.number - b.number);
+            const roomPicked = roomSeats.some(seat => pickedSpecialKeys.has(seatKey(seat)));
+            vm += '<path d="' + sectorPath(CX, CY, ring.r1, ring.r2, cA1, cA2) + '" fill="' + (VISTA_FILLS[floor] || "#8663b4") + '" stroke="#ffffff" stroke-width="1"></path>';
+            let grains = "", cells = "";
+            for (const seat of roomSeats) {
+              const col = (seat.number - 1) % 4, rowI = Math.floor((seat.number - 1) / 4);
+              const sA1 = cA1 + 0.5 + (cA2 - cA1 - 1) * (col / 4);
+              const sA2 = cA1 + 0.5 + (cA2 - cA1 - 1) * ((col + SEAT_ANG_FRAC) / 4);
+              const sC = ring.r1 + (rowI + 0.5) * VISTA_RING_T / 2;
+              const sT = VISTA_RING_T / 2 * SEAT_RAD_FRAC;
+              const d = sectorPath(CX, CY, sC - sT / 2, sC + sT / 2, sA1, sA2);
+              if (pickedSpecialKeys.has(seatKey(seat))) {
+                cells += '<path class="stand-picked-cell" d="' + d + '"><title>' + formatSeat(venue, seat).main + "（あなたの席）</title></path>";
+              } else {
+                grains += d;
+              }
+            }
+            if (grains) vm += '<path class="stand-seat-grains" d="' + grains + '"></path>';
+            if (roomPicked) vm += '<path class="stand-picked-outline" d="' + sectorPath(CX, CY, ring.r1, ring.r2, cA1, cA2) + '"></path>';
+            vm += cells;
+            // 号室番号はセルの中央に、弧の接線方向へ回して小さく入れる
+            // （下半分では上下が逆にならないよう180度反転させる）。
+            const midA = (cA1 + cA2) / 2;
+            const lp = polarPoint(CX, CY, ringMidR, midA);
+            const rot = midA > 90 && midA < 270 ? midA - 180 : midA;
+            const fontSize = floor === 6 ? 11 : floor === 7 ? 9.5 : 8.5;
+            vm += '<text class="vista-room-label" style="font-size:' + fontSize + 'px" transform="rotate(' + rot.toFixed(1) + " " + lp[0].toFixed(1) + " " + lp[1].toFixed(1) + ')" x="' + lp[0].toFixed(1) + '" y="' + lp[1].toFixed(1) + '">' + room + "</text>";
+          });
+          // 階ラベルはリングの開始端（1塁側上部）のすぐ外側の切れ目に置く
+          const fAng = startAngle - 5;
+          const fp = polarPoint(CX, CY, ringMidR, fAng);
+          vm += '<text class="vista-floor-label" transform="rotate(' + fAng.toFixed(1) + " " + fp[0].toFixed(1) + " " + fp[1].toFixed(1) + ')" x="' + fp[0].toFixed(1) + '" y="' + fp[1].toFixed(1) + '">' + floor + "階</text>";
+        }
+        specialMarkup += vm;
+      }
+
+      // ビスタリング＋バッジが外側へ広がる京セラでは viewBox を広げ、
+      // 下部の向きラベルもその下へ逃がす。他会場は従来どおり。
+      const vbX = hasVista ? -95 : -24;
+      const vbY = hasVista ? -6 : 0;
+      const vbW = hasVista ? 1190 : 1048;
+      const vbH = hasVista ? 1158 : 1066;
+      const sideNoteY = hasVista ? 1110 : 1050;
+      return '<svg viewBox="' + vbX + " " + vbY + " " + vbW + " " + vbH + '" width="' + vbW * STAND_SS + '" height="' + vbH * STAND_SS + '" role="img" aria-label="スタンド全体図。ドームを真上から見た図で、アリーナ席の周囲に通路ごとの扇形ブロックが並びます。上がメインステージ側（外野側）、下がネット裏（本塁側）、右が1塁側（緑）、左が3塁側（オレンジ）です。白丸の数字は通路番号で、座席に重ならないよう各ブロックの外側（外周寄りの余白）に表示されます。列番号はスタンドの両端のブロック（メインステージ寄りの1塁側の端と3塁側の端）だけに、その段の開始列番号が段ごとに1つずつ、各段の高さに合わせて半径方向に並んで小さく表示されます。ラベルは座席に重ならないよう、両端ブロックのすぐ外側のステージ側の隙間に置かれます。それ以外のブロックには列番号は付きません。各ブロックの中は1席ずつが塗りの小片として描かれ、発券された席はその1席分だけが他の席と同じ大きさで青色に塗られ、発券された通路のブロックは周りだけが青色の枠線で囲まれます（ブロックの塗り色は変わりません）。名前付きの特別席もこの全体図の中に、1・3塁側のフィールドレベル、ネット裏、外野側の実際の位置に小さなエリアとして名前ラベル付きで描かれ、発券されるとその席が青く塗られエリアの周りに青枠が付きます。"' + (vistaGroup ? "京セラドーム大阪では、スタンドの外周に沿って内野側の弧（1塁側からネット裏を通って3塁側まで）だけに、6階・7階・8階ビスタルームの薄いリングも描かれます（外野側にはありません）。各リングは号室ごとのセルに区切られ、号室番号が入っています。" : "") + ([...specialGroups.keys()].some(k => k.indexOf("balcony") === 0) ? "東京ドームでは、ネット裏側（下側中央）の1階席と2階席の間にバルコニー席のエリアも描かれます。" : "") + '">' +
+        standGlowDefs() +
+        '<rect class="arena-bg" x="' + vbX + '" y="' + vbY + '" width="' + vbW + '" height="' + vbH + '" rx="10"></rect>' +
+        '<rect class="map-stage" x="345" y="4" width="310" height="44" rx="10"></rect>' +
+        '<text class="map-stage-label" x="500" y="26" style="font-size:20px">メインステージ</text>' +
+        '<rect class="map-path" x="486" y="48" width="28" height="185" rx="8"></rect>' +
+        sectors +
+        '<path class="stand-seat-grains" d="' + seatGrains + '"></path>' +
+        blockOutlines +
+        '<ellipse cx="' + CX + '" cy="' + CY + '" rx="' + (R_IN - 34) + '" ry="' + (R_IN - 60) + '" fill="#f6f2fb" stroke="#d9d2e8" stroke-width="2"></ellipse>' +
+        '<text class="circle-center-title" x="' + CX + '" y="' + (CY - 14) + '">アリーナ席</text>' +
+        '<text class="circle-center-sub" x="' + CX + '" y="' + (CY + 14) + '">右が1塁側（緑） ／ 左が3塁側（オレンジ）</text>' +
+        labels +
+        seatCells +
+        rowGuides +
+        specialMarkup +
+        '<text class="circle-side-note" x="500" y="' + sideNoteY + '">バックステージ側（ネット裏・本塁側）</text>' +
+        (hasVista ? '<text class="circle-side-note" x="500" y="' + (sideNoteY + 27) + '" style="font-size:14px">スタンド外周の紫のリングがビスタルーム（内側から6階・7階・8階）</text>' : "") +
+        "</svg>";
+    }
+
+    function renderStandOverview(venue, data, assignedSeats) {
+      // 特別席は独立したセクションを持たず、スタンド全体図の中に描かれる
+      // （renderStandCircle 内）。名古屋のボックス席は専用の図を出さず、
+      // 発券された場合は結果カードの表示のみとする。
+      // スタンド全体図の新しい100%は、全体フィット（whole）×1.45倍。
+      // initZoomView の base = whole * data-base なので、data-base に
+      // 1.45 を渡すことで初期表示が全体フィットの1.45倍＝新しい100%になる。
+      // このとき円の画面上の直径はフィット時の約1.45倍になり、円全体は
+      // 枠に収まりきらず中央部分が大きく映るのが正しい状態。
+      // 内部描画はスーパーサンプリング×3（STAND_SS）で、この145%基準でも
+      // 席の粒が潰れない解像度を確保する。初期配置の中心合わせは従来どおり。
+      return zoomBlock("スタンド全体図（扇形ブロック・上がメインステージ側）", renderStandCircle(venue, data, assignedSeats), "whole", 1.45);
+    }
+
+    function renderSeatMap(venue, data, assignedSeats) {
+      document.getElementById("seatMap").innerHTML =
+        zoomBlock("アリーナ席", renderArenaMap(venue, data, assignedSeats), "whole", 1) +
+        renderStandOverview(venue, data, assignedSeats);
+      initZoomViews();
+    }
+
+    // ---- 画面の状態と操作 ----
+    const venuesElement = document.getElementById("venues");
+    const countElement = document.getElementById("nomineeCount");
+    const nomineeList = document.getElementById("nomineeList");
+    const totalElement = document.getElementById("total");
+    const errorElement = document.getElementById("error");
+    const issueButton = document.getElementById("issueButton");
+    const resultsCard = document.getElementById("resultsCard");
+    const resultsElement = document.getElementById("results");
+    const resultSummary = document.getElementById("resultSummary");
+    const historyListElement = document.getElementById("historyList");
+    const bulkAmountElement = document.getElementById("bulkAmount");
+    const bulkApplyButton = document.getElementById("bulkApplyButton");
+    const bulkStatusElement = document.getElementById("bulkStatus");
+    const clearHistoryButton = document.getElementById("clearHistoryButton");
+    const commonNameElement = document.getElementById("commonName");
+
+    let venueIndex = 0;
+    let issued = false;
+    let history = [];
+
+    function currentVenue() { return VENUES[venueIndex]; }
+
+    function renderVenues() {
+      venuesElement.innerHTML = "";
+      VENUES.forEach((venue, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "venue-button" + (index === venueIndex ? " selected" : "");
+        const short = document.createElement("span");
+        short.className = "v-short";
+        short.textContent = venue.short;
+        const name = document.createElement("span");
+        name.className = "v-name";
+        name.textContent = venue.name;
+        button.append(short, name);
+        button.addEventListener("click", () => selectVenue(index));
+        venuesElement.appendChild(button);
+      });
+    }
+
+
+    function selectVenue(index) {
+      if (index === venueIndex) return;
+      venueIndex = index;
+      renderVenues();
+      clearResults();
+    }
+
+    function clearResults() {
+      issued = false;
+      issueButton.disabled = false;
+      resultsCard.classList.add("hidden");
+      resultsElement.innerHTML = "";
+      document.getElementById("seatMap").innerHTML = "";
+      errorElement.classList.add("hidden");
+      errorElement.textContent = "";
+    }
+
+    function updateTotal() {
+      const total = [...nomineeList.querySelectorAll("select[data-amount]")]
+        .reduce((sum, select) => sum + Number(select.value), 0);
+      totalElement.textContent = total;
+    }
+
+    function updateNominees() {
+      const count = Number(countElement.value);
+      nomineeList.innerHTML = "";
+      for (let i = 1; i <= count; i++) {
+        const row = document.createElement("div");
+        row.className = "nominee";
+
+        const label = document.createElement("label");
+        label.textContent = "名義 " + i;
+        label.htmlFor = "amount-" + i;
+
+        const amountSelect = document.createElement("select");
+        amountSelect.id = "amount-" + i;
+        amountSelect.dataset.amount = "";
+        amountSelect.setAttribute("aria-label", "名義 " + i + " の枚数");
+        for (let amount = 0; amount <= 2; amount++) {
+          const option = document.createElement("option");
+          option.value = amount;
+          option.textContent = amount + "枚";
+          if (amount === 2) option.selected = true;
+          amountSelect.appendChild(option);
+        }
+        amountSelect.addEventListener("change", updateTotal);
+
+        const seatTypeSelect = document.createElement("select");
+        seatTypeSelect.className = "seat-type";
+        seatTypeSelect.dataset.seatType = "";
+        seatTypeSelect.setAttribute("aria-label", "名義 " + i + " の席種");
+        for (const [value, text] of Object.entries(SEAT_TYPE_LABELS)) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = text;
+          seatTypeSelect.appendChild(option);
+        }
+
+        row.append(label, amountSelect, seatTypeSelect);
+        nomineeList.appendChild(row);
+      }
+      bulkStatusElement.textContent = "";
+      updateTotal();
+    }
+
+    bulkApplyButton.addEventListener("click", () => {
+      const amount = bulkAmountElement.value;
+      const selects = [...nomineeList.querySelectorAll("select[data-amount]")];
+      selects.forEach(select => { select.value = amount; });
+      bulkStatusElement.textContent = "全 " + selects.length + " 名義を " + amount + " 枚に設定しました。";
+      updateTotal();
+    });
+
+    // チケット／発券履歴の名前表示：入力された共通の名前、またはランダムで
+    // 割り当てられた名前＋「会員番号」＋名義番号を8桁ゼロ埋めしたもの
+    // （例：かにかに　会員番号00000001）。
+    // 会員番号の数字は本物の番号ではなく、その名義の連番（1,2,3…）。
+    function memberLabel(name, nominee) {
+      const number = "会員番号" + String(nominee).padStart(8, "0");
+      return name ? name + "　" + number : number;
+    }
+
+    function formatHistoryTime(timestamp) {
+      const date = new Date(timestamp);
+      const pad = n => String(n).padStart(2, "0");
+      return date.getFullYear() + "/" + pad(date.getMonth() + 1) + "/" + pad(date.getDate()) +
+        " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    }
+
+    function renderHistory() {
+      historyListElement.innerHTML = "";
+      if (history.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "history-empty";
+        empty.textContent = "まだ発券履歴はありません。";
+        historyListElement.appendChild(empty);
+        return;
+      }
+      history.forEach((record, recordIndex) => {
+        const article = document.createElement("article");
+        article.className = "history-record";
+
+        const head = document.createElement("div");
+        head.className = "history-head";
+        const perf = document.createElement("div");
+        perf.className = "history-perf";
+        perf.textContent = record.performance;
+        const time = document.createElement("div");
+        time.className = "history-time";
+        time.textContent = formatHistoryTime(record.timestamp);
+        head.append(perf, time);
+
+        const errorCount = record.entries.filter(entry => entry.error).length;
+        const status = document.createElement("div");
+        status.className = "history-status";
+        status.textContent = errorCount > 0
+          ? "発券 " + record.ticketCount + " 枚／" + errorCount + " 名義は座席をご用意できませんでした"
+          : "発券 " + record.ticketCount + " 枚";
+
+        const seatList = document.createElement("div");
+        seatList.className = "history-seats";
+        record.entries.forEach(entry => {
+          const line = document.createElement("div");
+          line.className = "history-seat-line";
+          const headText = document.createElement("span");
+          headText.textContent = memberLabel(entry.name, entry.nominee) + " ";
+          const typeText = document.createElement("span");
+          typeText.className = "h-type";
+          typeText.textContent = "（" + SEAT_TYPE_LABELS[entry.seatType] + "）";
+          line.append(headText, typeText);
+          if (entry.error) {
+            const err = document.createElement("span");
+            err.className = "h-error";
+            err.textContent = " 座席をご用意できませんでした";
+            line.appendChild(err);
+          } else {
+            entry.seats.forEach(seatText => {
+              const br = document.createElement("br");
+              const span = document.createElement("span");
+              span.textContent = seatText;
+              line.append(br, span);
+            });
+          }
+          seatList.appendChild(line);
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "history-actions";
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "history-delete";
+        deleteButton.textContent = "この履歴を削除";
+        deleteButton.addEventListener("click", () => {
+          history.splice(recordIndex, 1);
+          renderHistory();
+        });
+        actions.appendChild(deleteButton);
+
+        article.append(head, status, seatList, actions);
+        historyListElement.appendChild(article);
+      });
+    }
+
+    let clearArmed = false;
+    let clearTimer = null;
+    clearHistoryButton.addEventListener("click", () => {
+      if (!clearArmed) {
+        clearArmed = true;
+        clearHistoryButton.textContent = "本当に全削除しますか？";
+        clearTimer = setTimeout(() => {
+          clearArmed = false;
+          clearHistoryButton.textContent = "履歴を全削除";
+        }, 3000);
+        return;
+      }
+      clearTimeout(clearTimer);
+      clearArmed = false;
+      clearHistoryButton.textContent = "履歴を全削除";
+      history = [];
+      renderHistory();
+    });
+
+    function issueTickets() {
+      errorElement.classList.add("hidden");
+      errorElement.textContent = "";
+
+      if (issued) {
+        errorElement.textContent = "すでに発券済みです。「もう一度発券」を押してください。";
+        errorElement.classList.remove("hidden");
+        return;
+      }
+
+      const venue = currentVenue();
+      const data = venueData(venue);
+      // 名前：共通入力欄に文字があれば全チケットをその名前で統一する。
+      // 空欄の場合は、発券のたびにプールからランダムで割り当てる。
+      // 同じ回の発券内では重複しないよう、プールをシャッフルして順に配る。
+      const commonName = commonNameElement ? commonNameElement.value.trim() : "";
+      const shuffledNames = shuffle(NAME_POOL);
+      let nameCursor = 0;
+      const entries = [...nomineeList.querySelectorAll("select[data-amount]")];
+      const activeEntries = entries
+        .map((select, index) => {
+          const row = select.closest(".nominee");
+          const amount = Number(select.value);
+          const assignedName = amount > 0
+            ? (commonName || shuffledNames[nameCursor++ % shuffledNames.length])
+            : "";
+          return {
+            index,
+            amount,
+            seatType: row.querySelector("[data-seat-type]").value,
+            name: assignedName
+          };
+        })
+        .filter(entry => entry.amount > 0);
+
+      const total = activeEntries.reduce((sum, entry) => sum + entry.amount, 0);
+      if (total === 0) {
+        errorElement.textContent = "発券枚数を1枚以上選んでください。";
+        errorElement.classList.remove("hidden");
+        return;
+      }
+      if (total > data.seats.length) {
+        errorElement.textContent = "選択枚数が座席数を超えています。";
+        errorElement.classList.remove("hidden");
+        return;
+      }
+
+      // 発券対象の名義ごとに1%でエラーを抽選します。
+      const errorNominees = new Set(
+        activeEntries
+          .filter(() => Math.random() < RANDOM_ERROR_RATE_PER_NOMINEE)
+          .map(entry => entry.index)
+      );
+      const successfulEntries = activeEntries.filter(entry => !errorNominees.has(entry.index));
+      const successfulTotal = successfulEntries.reduce((sum, entry) => sum + entry.amount, 0);
+
+      const assignments = chooseAssignments(data, successfulEntries);
+      if (!assignments) {
+        errorElement.textContent = "選択した席種の座席を割り当てられませんでした。枚数または席種を調整してください。";
+        errorElement.classList.remove("hidden");
+        return;
+      }
+
+      const performanceLabel = venue.short;
+      resultsElement.innerHTML = "";
+
+      activeEntries.forEach(entry => {
+        const ticket = document.createElement("article");
+        ticket.className = "result-ticket";
+
+        const top = document.createElement("div");
+        top.className = "ticket-top";
+        top.textContent = "名義" + (entry.index + 1) + "　" + performanceLabel + "公演　" + SEAT_TYPE_LABELS[entry.seatType];
+        ticket.appendChild(top);
+
+        if (errorNominees.has(entry.index)) {
+          const message = document.createElement("p");
+          message.className = "nominee-error";
+          message.textContent = "座席をご用意できませんでした。";
+          ticket.appendChild(message);
+        } else {
+          for (const seat of assignments.get(entry.index) || []) {
+            // チケット風の券面（写真のテンプレートどおり）：
+            // ticket／点線／live tour 2026-2027／座席表記／名前＋会員番号／[都道府県] 会場名。
+            // 公演名・グループ名は載せない。会員番号は本物の番号ではなく、
+            // 名義番号（1,2,3…）を8桁ゼロ埋めにしたものを表示する。
+            const face = document.createElement("div");
+            face.className = "ticket-face";
+            const ticketLine = document.createElement("div");
+            ticketLine.className = "tf-ticket";
+            ticketLine.textContent = "ticket";
+            const dashLine = document.createElement("div");
+            dashLine.className = "tf-dash";
+            const tourLine = document.createElement("div");
+            tourLine.className = "tf-tour";
+            tourLine.textContent = "live tour 2026-2027";
+            const seatText = document.createElement("div");
+            seatText.className = "tf-seat";
+            seatText.textContent = formatSeat(venue, seat).main;
+            const venueLine = document.createElement("div");
+            venueLine.className = "tf-venue";
+            venueLine.textContent = "[" + venue.pref + "] " + venue.name;
+            const nameLine = document.createElement("div");
+            nameLine.className = "tf-name";
+            nameLine.textContent = memberLabel(entry.name, entry.index + 1);
+            face.append(ticketLine, dashLine, tourLine, seatText, nameLine, venueLine);
+            ticket.appendChild(face);
+          }
+        }
+        resultsElement.appendChild(ticket);
+      });
+
+      const assignedSeats = [...assignments.values()].flat();
+
+      history.unshift({
+        performance: performanceLabel + "公演（" + venue.name + "）",
+        timestamp: Date.now(),
+        ticketCount: successfulTotal,
+        entries: activeEntries.map(entry => {
+          if (errorNominees.has(entry.index)) {
+            return { nominee: entry.index + 1, name: entry.name, seatType: entry.seatType, error: true, seats: [] };
+          }
+          return {
+            nominee: entry.index + 1,
+            name: entry.name,
+            seatType: entry.seatType,
+            error: false,
+            seats: (assignments.get(entry.index) || []).map(seat => formatSeat(venue, seat).main)
+          };
+        })
+      });
+      renderHistory();
+
+      renderSeatMap(venue, data, assignedSeats);
+
+      const errorCount = errorNominees.size;
+      resultSummary.textContent = errorCount > 0
+        ? performanceLabel + "公演・成功 " + successfulTotal + " 枚、" + errorCount + "名義は座席をご用意できませんでした。"
+        : performanceLabel + "公演・今回 " + successfulTotal + " 枚を発券しました。";
+
+      resultsCard.classList.remove("hidden");
+      fitSeatLines();
+      resultsCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      issued = true;
+      issueButton.disabled = true;
+    }
+
+    // チケット風カードの座席表記を1行に収める：nowrap のうえで実測し、
+    // はみ出す場合はフォントサイズを少しずつ下げて収める（見切れ防止）。
+    function fitSeatLines() {
+      document.querySelectorAll("#results .tf-seat").forEach(el => {
+        el.style.fontSize = "";
+        if (el.clientWidth === 0) return;
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        while (el.scrollWidth > el.clientWidth && size > 10) {
+          size -= 0.5;
+          el.style.fontSize = size + "px";
+        }
+      });
+    }
+    window.addEventListener("resize", fitSeatLines);
+
+    function retry() {
+      clearResults();
+      requestAnimationFrame(() => {
+        issueButton.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+
+    // 名義数セレクト（1〜20）
+    for (let i = 1; i <= 20; i++) {
+      const option = document.createElement("option");
+      option.value = i;
+      option.textContent = i + "名義";
+      countElement.appendChild(option);
+    }
+    countElement.value = "1";
+
+    countElement.addEventListener("change", updateNominees);
+    issueButton.addEventListener("click", issueTickets);
+    document.getElementById("retryButton").addEventListener("click", retry);
+
+    // 発券履歴はアコーディオン（初期状態は閉じる）
+    const historyToggle = document.getElementById("historyToggle");
+    const historyBody = document.getElementById("historyBody");
+    historyToggle.addEventListener("click", () => {
+      const open = historyToggle.getAttribute("aria-expanded") === "true";
+      historyToggle.setAttribute("aria-expanded", String(!open));
+      historyBody.classList.toggle("hidden", open);
+    });
+
+    renderVenues();
+    updateNominees();
+    renderHistory();
+    </script>
+  </body>
+</html>
