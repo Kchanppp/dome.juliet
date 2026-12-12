@@ -736,21 +736,6 @@
           addPairs(rowSeats);
         });
       }
-      function addSpecialBoxes(kind, label, side, tsuuros) {
-        tsuuros.forEach((tsuuro, bi) => {
-          const rowSeats = [];
-          for (let number = 1; number <= 6; number++) {
-            addSeat({
-              zone: "special", kind, label, side, tsuuro,
-              unit: bi + 1, row: bi + 1, number,
-              block: kind + "|" + side + "|" + bi,
-              production: false, chaku: false, executive: false
-            }, rowSeats);
-          }
-          addPairs(rowSeats);
-        });
-      }
-
       if (venue.id === "nagoya") {
         // フィールドシート：1・3塁側ベンチ横、フィールドレベル3列、各側64席＝計128席
         for (const side of ["1塁側", "3塁側"]) addSpecialGrid("field", "フィールドシート", side, [22, 21, 21]);
@@ -761,12 +746,9 @@
       if (venue.id === "fukuoka") {
         // コカ・コーラシート：内野フィールドレベル最前列、小規模（各側40席＝計80席）
         for (const side of ["1塁側", "3塁側"]) addSpecialGrid("cocacola", "コカ・コーラシート", side, [20, 20]);
-        // やまや めんたいこBOX：全9BOX・54席（1塁側6BOX／3塁側3BOX、1BOX6名）
-        addSpecialBoxes("mentaiko", "めんたいこBOX", "1塁側", [33, 34, 35, 36, 37, 38]);
-        addSpecialBoxes("mentaiko", "めんたいこBOX", "3塁側", [26, 27, 28]);
-        // 三陽 アジフライBOX：全6BOX・36席（1塁側3BOX／3塁側3BOX、各6名）
-        addSpecialBoxes("ajifly", "アジフライBOX", "1塁側", [39, 40, 41]);
-        addSpecialBoxes("ajifly", "アジフライBOX", "3塁側", [29, 30, 31]);
+        // やまや めんたいこBOX／三陽 アジフライBOXは外野後方にあり、
+        // コンサートではメインステージの横〜後ろにあたるため、発券対象に
+        // 入れない（座席プールにもスタンド全体図にも出さない）。
       }
       if (venue.id === "tokyo") {
         // DAZNエキサイトシート：1・3塁側ファウルゾーン、6列、計約688席
@@ -868,10 +850,6 @@
       }
       if (seat.zone === "special") {
         switch (seat.kind) {
-          case "mentaiko":
-          case "ajifly":
-            // BOX席は列・番なし（BOX単位の表示）
-            return { main: seat.side + "外野スタンド " + seat.tsuuro + "通路 " + seat.label };
           case "diamond":
           case "champion":
             return { main: seat.label + " " + seat.row + "列 " + seat.number + "番" };
@@ -1629,14 +1607,10 @@
       // 離れ、席の粒には重ならない。通路番号バッジは外周のさらに
       // 外側（R_OUT + 34・ブロック中央の角度）にあるため、角度も
       // 半径も離れていて重ならない。
-      // 福岡の外野BOX席エリアは切れ目の隙間の外側の半径帯
-      // （r 386〜456）まで広がっているため、40列ラベル（上段の最初の
-      // 列＝39列のすぐ後ろの半径）がBOX席の粒に重ならないよう、BOX
-      // エリアの角度範囲は端ブロック側にラベル1つぶんの通路を残して
-      // 描く（specialAreaGeometry 参照）。これで40列ラベルも正確な
-      // 半径のまま隙間に置ける。それでも候補が特別席エリアに入る
-      // 会場では、同じ角度のままリングの外側へ逃がす。そこはバッジ
-      // （ブロック中央の角度）とも角度が離れていて重ならない。
+      // 候補が特別席エリアに入る会場では、同じ角度のままリングの
+      // 外側へ逃がす。そこはバッジ（ブロック中央の角度）とも角度が
+      // 離れていて重ならない。福岡の40列ラベル（上段の最初の列＝
+      // 39列のすぐ後ろの半径）も、正確な半径のまま切れ目の隙間に置ける。
       // 京セラではビスタリングとバッジが外側にあるため、逃がし先も
       // その外側にする。
       // 列番号は会場の実際の列範囲から取る：通し番号の会場（福岡
@@ -1716,13 +1690,11 @@
       // フィールドシートの背後ではなく、2番通路（1塁側）・23番通路
       // （3塁側）の下あたりにあり、フィールドとは繋がっていないため、
       // フィールドシートから離して（隙間を空けて）その位置に描く。
-      // ダイヤモンドボックス／チャンピオンシートはネット裏
-      // （下側中央）、めんたいこBOX／アジフライBOXは外野側（上部）。
+      // ダイヤモンドボックス／チャンピオンシートはネット裏（下側中央）。
       const SPECIAL_AREA_FILL = {
         field: "#2e7d46", arenaSheet: "#6aa84f", cocacola: "#b0503c",
         excite: "#3c6fb0",
         diamond: "#7a5fb0", champion: "#a8892f",
-        mentaiko: "#d96f26", ajifly: "#dfa51f",
         vista: "#8a63b8", balcony: "#e8a33d"
       };
       function specialAreaGeometry(kind, side) {
@@ -1744,14 +1716,6 @@
         }
         if (kind === "diamond") return { a1: 167, a2: 193, r1: 232, r2: 254 };
         if (kind === "champion") return { a1: 164, a2: 196, r1: 257, r2: 279 };
-        if (kind === "mentaiko" || kind === "ajifly") {
-          // 端ブロック（1通路・24通路）側には、40列ラベルを上段の
-          // 最初の列の半径に正確に置くための通路を残す：ラベルは
-          // 扇形の縁から約10px離れた隙間に収まり、BOX席の粒とは
-          // 重ならない。BOXエリアはそのぶんステージ中央寄りに寄せる。
-          if (side === "1塁側") return kind === "mentaiko" ? { a1: 3, a2: 16, r1: 386, r2: 456 } : { a1: 17.5, a2: 26.5, r1: 386, r2: 456 };
-          return kind === "mentaiko" ? { a1: 344, a2: 357, r1: 386, r2: 456 } : { a1: 333.5, a2: 342.5, r1: 386, r2: 456 };
-        }
         if (kind === "arenaSheet") {
           // アリーナシート（名古屋のみ）：実物の座席表ではフィールドシートの
           // 背後ではなく、2番通路（1塁側）と23番通路（3塁側）の下あたりに
@@ -1784,16 +1748,14 @@
         // 薄いリングとして別に描く（下の専用ブロック参照）。
         if (group.kind === "vista") { vistaGroup = group; continue; }
         const geo = specialAreaGeometry(group.kind, group.side);
-        const isBox = group.kind === "mentaiko" || group.kind === "ajifly";
         const fill = SPECIAL_AREA_FILL[group.kind] || "#7a6a99";
         const groupPicked = group.seats.some(seat => pickedSpecialKeys.has(seatKey(seat)));
         specialMarkup += '<path d="' + sectorPath(CX, CY, geo.r1, geo.r2, geo.a1, geo.a2) + '" fill="' + fill + '" stroke="#ffffff" stroke-width="1.5"></path>';
-        // 席の粒と発券セル：格子席は 列→半径方向／番→角度方向、
-        // BOX席は BOX→角度方向／席番号→半径方向 に割り当てる。
+        // 席の粒と発券セル：列→半径方向／番→角度方向に割り当てる。
         const rowKeys = [];
         const rowMap = new Map();
         for (const seat of group.seats) {
-          const rk = isBox ? seat.unit : seat.row;
+          const rk = seat.row;
           if (!rowMap.has(rk)) { rowMap.set(rk, []); rowKeys.push(rk); }
           rowMap.get(rk).push(seat);
         }
@@ -1804,20 +1766,11 @@
           const rowSeats = rowMap.get(rk).slice().sort((a, b) => a.number - b.number);
           const count = rowSeats.length;
           for (const seat of rowSeats) {
-            let cA1, cA2, cR1, cR2;
-            if (isBox) {
-              cA1 = spanA1 + (spanA2 - spanA1) * (ri / rowKeys.length);
-              cA2 = spanA1 + (spanA2 - spanA1) * ((ri + SEAT_ANG_FRAC) / rowKeys.length);
-              const rc = geo.r1 + (seat.number - 0.5) * (geo.r2 - geo.r1) / 6;
-              const th = (geo.r2 - geo.r1) / 6 * SEAT_RAD_FRAC;
-              cR1 = rc - th / 2; cR2 = rc + th / 2;
-            } else {
-              const rc = geo.r1 + (ri + 0.5) * (geo.r2 - geo.r1) / rowKeys.length;
-              const th = (geo.r2 - geo.r1) / rowKeys.length * SEAT_RAD_FRAC;
-              cR1 = rc - th / 2; cR2 = rc + th / 2;
-              cA1 = spanA1 + (spanA2 - spanA1) * ((seat.number - 1) / count);
-              cA2 = spanA1 + (spanA2 - spanA1) * ((seat.number - 1 + SEAT_ANG_FRAC) / count);
-            }
+            const rc = geo.r1 + (ri + 0.5) * (geo.r2 - geo.r1) / rowKeys.length;
+            const th = (geo.r2 - geo.r1) / rowKeys.length * SEAT_RAD_FRAC;
+            const cR1 = rc - th / 2, cR2 = rc + th / 2;
+            const cA1 = spanA1 + (spanA2 - spanA1) * ((seat.number - 1) / count);
+            const cA2 = spanA1 + (spanA2 - spanA1) * ((seat.number - 1 + SEAT_ANG_FRAC) / count);
             const d = sectorPath(CX, CY, cR1, cR2, cA1, cA2);
             if (pickedSpecialKeys.has(seatKey(seat))) {
               cells += '<path class="stand-picked-cell" d="' + d + '"><title>' + formatSeat(venue, seat).main + "（あなたの席）</title></path>";
@@ -1912,7 +1865,7 @@
       const vbW = hasVista ? 1190 : 1048;
       const vbH = hasVista ? 1158 : 1066;
       const sideNoteY = hasVista ? 1110 : 1050;
-      return '<svg viewBox="' + vbX + " " + vbY + " " + vbW + " " + vbH + '" width="' + vbW * STAND_SS + '" height="' + vbH * STAND_SS + '" role="img" aria-label="スタンド全体図。ドームを真上から見た図で、アリーナ席の周囲に通路ごとの扇形ブロックが並びます。上がメインステージ側（外野側）、下がネット裏（本塁側）、右が1塁側（緑）、左が3塁側（オレンジ）です。白丸の数字は通路番号で、座席に重ならないよう各ブロックの外側（外周寄りの余白）に表示されます。列番号はスタンドの両端のブロック（メインステージ寄りの1塁側の端と3塁側の端）だけに、その段の開始列番号が段ごとに1つずつ、各段の高さに合わせて半径方向に並んで小さく表示されます。ラベルは座席に重ならないよう、両端ブロックのすぐ外側のステージ側の隙間に置かれます。それ以外のブロックには列番号は付きません。各ブロックの中は1席ずつが塗りの小片として描かれ、発券された席はその1席分だけが他の席と同じ大きさで青色に塗られ、発券された通路のブロックは周りだけが青色の枠線で囲まれます（ブロックの塗り色は変わりません）。名前付きの特別席もこの全体図の中に、1・3塁側のフィールドレベル、ネット裏、外野側の実際の位置に小さなエリアとして名前ラベル付きで描かれ、発券されるとその席が青く塗られエリアの周りに青枠が付きます。"' + (vistaGroup ? "京セラドーム大阪では、スタンドの外周に沿って内野側の弧（1塁側からネット裏を通って3塁側まで）だけに、6階・7階・8階ビスタルームの薄いリングも描かれます（外野側にはありません）。各リングは号室ごとのセルに区切られ、号室番号が入っています。" : "") + ([...specialGroups.keys()].some(k => k.indexOf("balcony") === 0) ? "東京ドームでは、1階席と2階席の段間の隙間に、スタンド席に重ならない細い帯としてバルコニー席も描かれます。帯はネット裏（下側中央）を中心に1塁側・3塁側へ広がる内野側の弧だけに沿い、外野側（メインステージ側）にはありません。" : "") + (hasAlpha ? "福岡では、スタンドの最内側（アリーナ側）にA列からF列までのアルファベット列の帯があり、その後ろに下段1列から18列、中段20列から39列、上段40列からが実際の列数に比例した厚みで隙間なく続きます。両端ブロックの外側の隙間には、A列・1列・20列・40列のラベルがそれぞれの最初の列の位置に合わせて小さく表示されます。" : "") + '">' +
+      return '<svg viewBox="' + vbX + " " + vbY + " " + vbW + " " + vbH + '" width="' + vbW * STAND_SS + '" height="' + vbH * STAND_SS + '" role="img" aria-label="スタンド全体図。ドームを真上から見た図で、アリーナ席の周囲に通路ごとの扇形ブロックが並びます。上がメインステージ側（外野側）、下がネット裏（本塁側）、右が1塁側（緑）、左が3塁側（オレンジ）です。白丸の数字は通路番号で、座席に重ならないよう各ブロックの外側（外周寄りの余白）に表示されます。列番号はスタンドの両端のブロック（メインステージ寄りの1塁側の端と3塁側の端）だけに、その段の開始列番号が段ごとに1つずつ、各段の高さに合わせて半径方向に並んで小さく表示されます。ラベルは座席に重ならないよう、両端ブロックのすぐ外側のステージ側の隙間に置かれます。それ以外のブロックには列番号は付きません。各ブロックの中は1席ずつが塗りの小片として描かれ、発券された席はその1席分だけが他の席と同じ大きさで青色に塗られ、発券された通路のブロックは周りだけが青色の枠線で囲まれます（ブロックの塗り色は変わりません）。名前付きの特別席もこの全体図の中に、1・3塁側のフィールドレベルやネット裏など実際の位置に小さなエリアとして名前ラベル付きで描かれ、発券されるとその席が青く塗られエリアの周りに青枠が付きます。"' + (vistaGroup ? "京セラドーム大阪では、スタンドの外周に沿って内野側の弧（1塁側からネット裏を通って3塁側まで）だけに、6階・7階・8階ビスタルームの薄いリングも描かれます（外野側にはありません）。各リングは号室ごとのセルに区切られ、号室番号が入っています。" : "") + ([...specialGroups.keys()].some(k => k.indexOf("balcony") === 0) ? "東京ドームでは、1階席と2階席の段間の隙間に、スタンド席に重ならない細い帯としてバルコニー席も描かれます。帯はネット裏（下側中央）を中心に1塁側・3塁側へ広がる内野側の弧だけに沿い、外野側（メインステージ側）にはありません。" : "") + (hasAlpha ? "福岡では、スタンドの最内側（アリーナ側）にA列からF列までのアルファベット列の帯があり、その後ろに下段1列から18列、中段20列から39列、上段40列からが実際の列数に比例した厚みで隙間なく続きます。両端ブロックの外側の隙間には、A列・1列・20列・40列のラベルがそれぞれの最初の列の位置に合わせて小さく表示されます。" : "") + '">' +
         standGlowDefs() +
         '<rect class="arena-bg" x="' + vbX + '" y="' + vbY + '" width="' + vbW + '" height="' + vbH + '" rx="10"></rect>' +
         '<rect class="map-stage" x="345" y="4" width="310" height="44" rx="10"></rect>' +
