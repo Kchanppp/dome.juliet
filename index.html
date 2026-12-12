@@ -308,17 +308,17 @@
       .map-stage { fill: #26232e; }
       .map-stage-label { fill: #ffffff; font-size: 25px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
       .map-center { fill: #b91c47; stroke: #fff; stroke-width: 5; }
-      .map-center-label { fill: #ffffff; font-size: 19px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .map-center-label { fill: #ffffff; font-size: 15.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
       .map-path-label { fill: #a04a68; font-size: 17px; font-weight: 700; text-anchor: middle; }
       .map-block-bg { fill: #f1eef7; stroke: #d9d2e8; stroke-width: 1.5; }
       .map-block-bg.has-picked-seat { fill: #dbeafe; stroke: #2563eb; stroke-width: 3; }
       .map-block-title { fill: #4a4458; font-size: 21px; font-weight: 800; text-anchor: middle; }
-      /* arena map (diamond bands A-F) */
+      /* arena map (bands A-E, vertical layout) */
       .arena2-block-title { fill: #4a4458; font-size: 14.5px; font-weight: 800; text-anchor: middle; }
       .arena2-axis-label { fill: #9a86b8; font-size: 11.5px; font-weight: 700; dominant-baseline: central; }
       .arena2-axis-label.left { text-anchor: end; }
       .arena2-axis-label.right { text-anchor: start; }
-      .arena2-back-label { fill: #ffffff; font-size: 21px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .arena2-back-label { fill: #ffffff; font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
       .map-row-label { fill: #9a86b8; font-size: 10.5px; text-anchor: middle; dominant-baseline: central; }
       .map-seat-cell { fill: #c9b6ec; }
       .map-seat-picked .map-seat-cell { fill: #2563eb; filter: url(#seatGlow); }
@@ -359,6 +359,9 @@
          aisle-number badges. Small text with a white halo so it stays
          readable at zoom. */
       .stand-row-guide { fill: #4a4458; font-size: 10.5px; font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(255, 255, 255, .92); stroke-width: 3px; stroke-linejoin: round; }
+      /* 福岡はA列・1列・20列・40列を実際の列位置に正確に合わせるため、
+         列ラベルだけ少し小さくする（他会場のラベルは従来どおり） */
+      .stand-row-guide.small { font-size: 9px; }
       /* stand overview: every seat is drawn as its own small filled segment
          (a tiny fan-shaped grain) with a clear gap to the next seat, so seats
          stay crisp and individually readable at any zoom — no dashed strokes.
@@ -509,9 +512,14 @@
         short: "福岡",
         pref: "福岡",
         name: "みずほPayPayドーム福岡",
-        arenaRows: 14,
+        arenaRows: 20,
         arenaNums: 10,
+        // 福岡のスタンドは下段の最前方（数字列1列の前）にA〜F列の
+        // アルファベット列があり、その後ろに下段1〜18列・中段20〜39列・
+        // 上段40列〜が続く。アルファベット列は alpha バンドとして
+        // 数字列のバンドの前に置き、内部の row 1〜6 を A〜F に対応させる。
         bands: [
+          { text: "スタンド下段", from: 1, to: 6, nums: 22, alpha: true, alphaLetters: ["A", "B", "C", "D", "E", "F"] },
           { text: "スタンド下段", from: 1, to: 18, nums: 22 },
           { text: "スタンド中段", from: 20, to: 39, nums: 24 },
           { text: "スタンド上段", from: 40, to: 58, nums: 20, homeTo: 48 }
@@ -522,8 +530,8 @@
         short: "名古屋",
         pref: "愛知",
         name: "バンテリンドーム ナゴヤ",
-        arenaRows: 16,
-        arenaNums: 11,
+        arenaRows: 24,
+        arenaNums: 10,
         bands: [
           { text: "スタンド下段", from: 1, to: 20, nums: 27 },
           { text: "スタンド中段", from: 21, to: 38, nums: 28 },
@@ -536,8 +544,8 @@
         short: "東京",
         pref: "東京",
         name: "東京ドーム",
-        arenaRows: 16,
-        arenaNums: 11,
+        arenaRows: 24,
+        arenaNums: 10,
         bands: [
           { text: "1階", from: 1, to: 32, nums: 27 },
           { text: "2階", from: 1, to: 15, nums: 26 }
@@ -548,8 +556,8 @@
         short: "大阪",
         pref: "大阪",
         name: "京セラドーム大阪",
-        arenaRows: 16,
-        arenaNums: 11,
+        arenaRows: 24,
+        arenaNums: 10,
         bands: [
           { text: "下段スタンド", from: 1, to: 30, nums: 29 },
           { text: "上段スタンド", from: 1, to: 22, nums: 27 }
@@ -566,26 +574,28 @@
     const CHAKU_TSUURO = [11, 12, 13, 14];
     const CHAKU_MAX_ROW = 8;
 
-    // アリーナ構成（全会場共通）：実物の会場案内板の座席表に合わせた形。
-    // メインステージ側から A・B・C・D・E・F の6帯（Aが最前、Fが最後方＝
-    // ホーム側）。フィールドのひし形に合わせて両端の帯ほどブロック数が
-    // 少ない。ステージはメイン／センター／バックの3つだけで、中央を縦に
-    // 結ぶ花道が通る中央列のブロックは欠ける：A・B・E・F帯は9番、
-    // センターステージが入る C帯は8〜10番・D帯は8・9番が欠ける。
-    // 列番号の目安（1・5・10・最終列）は各ブロックには付けず、帯（A〜F）の
-    // 左右の端に軸ラベルとして1組ずつだけ表示する。ラベルを外して空いた
-    // 横幅は席セルに回し、帯の高さも詰めて、セルが縦長にならない
-    // （横長〜正方形寄りの）比率に整えている。
-    // 欠けたブロックぶんの席数は、残りのブロックに1列あたり1席ずつ
-    // 振り分けて補い、アリーナ総席数（実数規模）と確率を維持する
-    // （buildVenueData の numsInRow 参照）。
+    // アリーナ構成（全4ドーム共通・今年の構成）：会場の案内図写真から
+    // 読み取った形を、メインステージを上にした縦長配置で再現する。
+    // ステージ側から A→E の5列（Aが最前、Eが最後方）、数字は1〜18で
+    // 左から右へ振る。中央（9・10番の間）にはメインステージから
+    // センターステージまで縦の花道が通り、そのぶん A・B列は9・10番が
+    // 欠ける。センターからバックステージまでは花道がないので C・D列は
+    // 中央もブロックが続き、E列は真ん中（9・10番）に丸い
+    // バックステージが入るため7・8・11・12番だけになる。
+    // 横の花道は B列とC列の間を通り、縦の花道との交点が
+    // センターステージ。丸いサブステージはバックステージを頂点に
+    // V字配置：D列の横の丸（D6・D13付近）→横花道の両端の丸→
+    // A列両端の丸、とメインステージ側へ広がる（描画は renderArenaMap）。
+    // 端の小さいブロック（B1・B18・C4・C15・D6・D13）は small として
+    // 列数・席数を少なくする。ブロック数が従来より少ないぶん
+    // 1ブロックあたりの列数を増やし、アリーナ総席数は従来規模
+    // （福岡9,620席／他11,544席）を維持して席数比例の確率を保つ。
     const ARENA_BANDS = [
-      { letter: "A", from: 1, to: 17, skip: [9] },
-      { letter: "B", from: 1, to: 17, skip: [9] },
-      { letter: "C", from: 2, to: 16, skip: [8, 9, 10] },
-      { letter: "D", from: 3, to: 14, skip: [8, 9] },
-      { letter: "E", from: 5, to: 13, skip: [9] },
-      { letter: "F", from: 6, to: 12, skip: [9] }
+      { letter: "A", nums: [2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17], small: [] },
+      { letter: "B", nums: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18], small: [1, 18] },
+      { letter: "C", nums: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], small: [4, 15] },
+      { letter: "D", nums: [6, 7, 8, 9, 10, 11, 12, 13], small: [6, 13] },
+      { letter: "E", nums: [7, 8, 11, 12], small: [] }
     ];
 
     // ---- 座席データ生成 ----
@@ -603,27 +613,29 @@
         }
       }
 
-      // アリーナ：ARENA_BANDS の帯×番号でブロックを作る（全会場共通の構成）。
-      // 1ブロックの席数は、帯の中央寄りのブロックほど大きく、両端ほど
-      // 小さくなるよう配分する。会場ごとの総席数は従来の実数規模
-      // （約10,000〜12,400席）を維持し、venue.arenaRows（ブロック内の列数）と
-      // venue.arenaNums（中央ブロックの1列あたり席数）で調整する。
+      // アリーナ：ARENA_BANDS の列×番号でブロックを作る（全会場共通の構成）。
+      // 1ブロックの席数は、中央（9・10番の間）に近いブロックほど大きく、
+      // 両端ほど小さくなるよう配分する。小さいブロック（small）は列数を
+      // 半分・1列あたりの席数も少なめにする。会場ごとの総席数は従来規模
+      // （福岡9,620席／他11,544席）を維持し、venue.arenaRows
+      // （ブロック内の列数）と venue.arenaNums（1列あたり席数の基準）で
+      // 調整する。
       ARENA_BANDS.forEach((band, bandIndex) => {
-        const slotCount = band.to - band.from + 1;
-        const mid = (slotCount - 1) / 2;
-        for (let num = band.from; num <= band.to; num++) {
-          if (band.skip && band.skip.includes(num)) continue;
+        for (const num of band.nums) {
           const block = band.letter + num;
-          const slot = num - band.from;
-          const centrality = mid === 0 ? 1 : 1 - Math.abs(slot - mid) / mid;
-          // 中央の花道・センターステージで欠けたブロックぶんは、残りの
-          // ブロックに1列あたり1席を足して補い、総席数を維持する。
-          const numsInRow = Math.max(5, Math.round(venue.arenaNums * (0.72 + 0.38 * centrality)) + 1);
+          const isSmall = band.small.includes(num);
+          const distFromCenter = Math.abs(num - 9.5);
+          let numsInRow = Math.max(4, Math.round(venue.arenaNums * (1.08 - 0.035 * distFromCenter)));
+          let blockRows = venue.arenaRows;
+          if (isSmall) {
+            blockRows = Math.ceil(venue.arenaRows / 2);
+            numsInRow = Math.max(3, Math.round(numsInRow * 0.7));
+          }
           // アリーナ図で左半分（番号が小さい側）＝3塁側、右半分＝1塁側
-          const side = num <= (band.from + band.to) / 2 ? "3塁側" : "1塁側";
+          const side = num <= 9 ? "3塁側" : "1塁側";
           // 名古屋の券面表記用：ブロックごとの通路番号
           const arenaTsuuro = num + bandIndex + 8;
-          for (let row = 1; row <= venue.arenaRows; row++) {
+          for (let row = 1; row <= blockRows; row++) {
             const rowSeats = [];
             for (let number = 1; number <= numsInRow; number++) {
               addSeat({ zone: "arena", block, row, number, side, tsuuro: arenaTsuuro, production: false, chaku: false }, rowSeats);
@@ -634,7 +646,11 @@
       });
 
       // スタンド：通路1〜24 × 段（バンド）× 列 × 番号
+      // 福岡だけ最前にアルファベット列（A〜F列）のバンドが1つ増える。
+      // 着ブロの対象は従来どおり数字列の下段なので、そのバンド番号を
+      // アルファベット列のぶんだけずらして判定する。
       const totalRows = venue.bands.reduce((sum, band) => sum + (band.to - band.from + 1), 0);
+      const chakuBandIndex = venue.bands.filter(band => band.alpha).length;
       venue.bands.forEach((band, bandIndex) => {
         const bandOffset = venue.bands
           .slice(0, bandIndex)
@@ -649,16 +665,19 @@
               // 名古屋：ネット裏11〜14通路・下段が対象範囲。
               // 着ブロは横通路より前のブロック、さらにその前の最前ブロックの一部だけ：
               // 下段1〜4列の中央寄り（番号3〜9番）に限定する。他会場は従来どおり。
-              const isExecutive = venue.id === "nagoya" && CHAKU_TSUURO.includes(tsuuro) && bandIndex === 0;
+              const isExecutive = venue.id === "nagoya" && CHAKU_TSUURO.includes(tsuuro) && bandIndex === chakuBandIndex;
               const isChaku = venue.id === "nagoya"
                 ? isExecutive && row <= 4 && number >= 3 && number <= 9
-                : CHAKU_TSUURO.includes(tsuuro) && bandIndex === 0 && row <= CHAKU_MAX_ROW;
+                : !band.alpha && CHAKU_TSUURO.includes(tsuuro) && bandIndex === chakuBandIndex && row <= CHAKU_MAX_ROW;
               // 制作開放席の対象通路は会場別：京セラは1・2・23・24、
               // 他会場は従来どおり1・24。初期当選は production でない席から
               // 引くため、京セラの初期当選スタンドは自動的に3〜22通路だけになる。
-              const isProduction = venue.id === "osaka"
+              // 福岡のアルファベット列は初期当選のスタンド席として出すため、
+              // 制作開放席・着ブロ指定席の範囲は従来どおり数字列だけにし、
+              // アルファベット列はどちらの対象にも入れない。
+              const isProduction = !band.alpha && (venue.id === "osaka"
                 ? OSAKA_PRODUCTION_TSUURO.includes(tsuuro)
-                : PRODUCTION_TSUURO.includes(tsuuro);
+                : PRODUCTION_TSUURO.includes(tsuuro));
               addSeat({
                 zone: "stand",
                 block: "T" + tsuuro,
@@ -667,6 +686,8 @@
                 bandIndex,
                 bandText: band.text,
                 floor: !!band.floor,
+                alpha: !!band.alpha,
+                rowLabel: band.alpha ? band.alphaLetters[row - band.from] : null,
                 row,
                 number,
                 rowProgress: totalRows <= 1 ? 0 : (bandOffset + (row - band.from)) / (totalRows - 1),
@@ -866,6 +887,11 @@
         }
       }
       // スタンド：会場ごとの券面表記（番号の付け方が会場で異なる）
+      if (seat.alpha) {
+        // 福岡のアルファベット列：列の部分がA列〜F列になる
+        // （例：スタンド 1塁側 5通路 A列 12番）
+        return { main: "スタンド " + seat.side + " " + seat.tsuuro + "通路 " + seat.rowLabel + "列 " + seat.number + "番" };
+      }
       if (venue.id === "nagoya") {
         // 席番号のプレフィックスはスタンド全体で1塁側＝R／3塁側＝Lに統一する
         const prefix = seat.side === "1塁側" ? "R" : "L";
@@ -973,17 +999,22 @@
       return assignments;
     }
 
-    // ---- 座席表（アリーナ：メインステージ前にA〜F帯がひし形に広がる構成） ----
-    // 実物の会場案内板の座席表に合わせた形。上がメインステージ、その下に
-    // A帯（最前）→F帯（最後方）の順で帯を並べ、番号は帯ごとに左から右へ振る。
-    // 帯の幅はブロック数に比例させるので、両端の帯ほど短く、全体が野球場の
-    // フィールド形（ひし形）になる。番号のスロット位置は帯をまたいで揃える。
-    // ステージは3つだけ：メインステージ（最前・A帯の前）、センターステージ
-    // （アリーナ中央、C帯とD帯の境目の中央で、C9の欠け位置の真下）、
-    // バックステージ（最後方・F帯の後ろの中央）。花道はメイン→センター→
-    // バックを縦に結ぶ中央の1本と、センターステージを通る横1本だけ
-    // （中央の十字）で、外側の花道は描かない。中央列のブロックは花道と
-    // センターステージに重なるため欠けている（ARENA_BANDS の skip）。
+    // ---- 座席表（アリーナ：今年の構成を縦長に再現） ----
+    // 上がメインステージ、その下に A列（最前）→E列（最後方）の順で
+    // ブロックを並べ、数字は1〜18で左から右へ振る（ARENA_BANDS）。
+    // 花道は2本だけ：メインステージからセンターステージまで中央
+    // （9・10番の間の隙間）を縦に通る1本と、B列とC列の間を通る横1本で、
+    // 交点がセンターステージ。センターからバックステージまでは花道は
+    // なく、C・D列は中央もブロックが続く。バックステージはE列真ん中の
+    // 丸いステージ。丸いサブステージはバックステージを頂点にV字配置：
+    // D列の横の丸（D6・D13付近、C列とD列の間）→横花道の両端の丸→
+    // A列両端の丸、とメインステージ側へ広がる。花道・丸ステージは
+    // 席ブロックと被らない隙間に収める。
+    // A・B列は5と6の間、13と14の間に通路の隙間を入れる（そのぶん
+    // A・B列のブロック位置が少しずれる。C〜E列は中央が揃うよう
+    // 半隙間ぶん右へ寄せる）。端の小さいブロックは高さを詰めて描く。
+    // 列番号の目安（1・5・10・15・最終列）は各ブロックには付けず、
+    // 図の左右の端に軸ラベルとして1組ずつだけ表示する。
     // SVGは viewBox の2倍の実寸で描く（スーパーサンプリング）：ズームの
     // 基準倍率まではラスタライズが粗くならず、席が潰れずにくっきり見える。
     const ARENA_SS = 2;
@@ -999,43 +1030,59 @@
         seatsByBlock.get(seat.block).push(seat);
       }
 
+      // 横方向：数字18スロット＋A・B列の通路隙間2つ（各0.32スロット）。
+      // スロット位置は「左端からのスロット数」で表し、中央（9・10番の
+      // 間）は9.32スロットの位置になる。
       const FULL_W = 948, X0 = 26;
-      const slotW = FULL_W / 17;         // 番号1つ分の横幅（全帯共通）
-      const blockW = slotW - 8;
-      const bandTop = 116, bandH = 124, gapY = 18;
-      const bandY = i => bandTop + i * (bandH + gapY);
-      // F帯の後ろにバックステージ（高さ76＋前後の余白）を置くぶん高くする
-      const backStageY = bandY(ARENA_BANDS.length - 1) + bandH + 20;
-      const totalH = backStageY + 76 + 22;
+      const AISLE = 0.32;
+      const unit = FULL_W / (18 + AISLE * 2);
+      const blockW = unit - 8;
+      const slotX = pos => X0 + pos * unit;
+      // ブロック左端のスロット位置。A・B列は通路隙間のぶん右へずれ、
+      // C〜E列は中央がA・B列と揃うよう半隙間ぶん右へ寄せる。
+      const blockPos = (bandIndex, num) => {
+        if (bandIndex <= 1) {
+          return (num - 1) + (num >= 6 ? AISLE : 0) + (num >= 14 ? AISLE : 0);
+        }
+        return (num - 1) + AISLE;
+      };
+      const centerX = slotX(9 + AISLE);
+
+      // 縦方向：メインステージ→A→B→（横花道）→C→（D列の横の丸）→D→E。
+      // 横花道とD列の横の丸が入る境目は隙間を広く取り、丸が席と
+      // 被らないようにする。
+      const bandH = 160;
+      const bandY = [118, 290, 522, 754, 926];
+      const crossY = 486;              // 横花道・センターステージの中心
+      const dCircleY = 718;            // D列の横の丸の中心
+      const totalH = bandY[4] + bandH + 24;
 
       let blocks = "";
       ARENA_BANDS.forEach((band, bandIndex) => {
-        const y = bandY(bandIndex);
-        const rangeCount = band.to - band.from + 1;
-        const bandX = X0 + (FULL_W - slotW * rangeCount) / 2;
-        for (let num = band.from; num <= band.to; num++) {
-          if (band.skip && band.skip.includes(num)) continue;
+        const y = bandY[bandIndex];
+        for (const num of band.nums) {
           const blockId = band.letter + num;
           const blockSeats = (seatsByBlock.get(blockId) || [])
             .slice()
             .sort((a, b) => a.row - b.row || a.number - b.number);
           if (blockSeats.length === 0) continue;
-          const x = bandX + (num - band.from) * slotW + 4;
+          const isSmall = band.small.includes(num);
+          // 小さいブロックは高さを詰めて帯の中央に置く
+          const blockH = isSmall ? Math.round(bandH * 0.58) : bandH;
+          const blockY = y + (bandH - blockH) / 2;
+          const x = slotX(blockPos(bandIndex, num)) + 4;
           const hasPicked = blockSeats.some(seat => pickedKeys.has(seatKey(seat)));
           const maxRow = Math.max(...blockSeats.map(seat => seat.row));
           const maxNum = Math.max(...blockSeats.map(seat => seat.number));
-          // 列ラベルをブロック内に置かないぶん、席はブロックのほぼ全幅を
-          // 使える。セル間隔も詰めて、縦長にならない比率にする。
           const pitchX = (blockW - 8) / maxNum;
-          const pitchY = (bandH - 38) / maxRow;
+          const pitchY = (blockH - 38) / maxRow;
           const cellW = Math.max(1.6, pitchX - 0.9);
           const cellH = Math.max(1.6, pitchY - 0.9);
-          let inner = "";
           let seatPath = "";
           let pickedMarkup = "";
           for (const seat of blockSeats) {
             const cellX = x + 4 + (seat.number - 1) * pitchX;
-            const cellY = y + 30 + (seat.row - 1) * pitchY;
+            const cellY = blockY + 30 + (seat.row - 1) * pitchY;
             if (pickedKeys.has(seatKey(seat))) {
               const label = blockId + "ブロック " + seat.row + "列 " + seat.number + "番";
               pickedMarkup += '<g class="map-seat-picked"><title>' + label + "</title>" +
@@ -1045,46 +1092,55 @@
               seatPath += "M" + cellX.toFixed(1) + " " + cellY.toFixed(1) + " h" + cellW.toFixed(1) + " v" + cellH.toFixed(1) + " h-" + cellW.toFixed(1) + " Z ";
             }
           }
-          inner += '<path class="map-seat-cell" d="' + seatPath + '"></path>' + pickedMarkup;
-
           blocks += "<g>" +
-            '<rect class="map-block-bg' + (hasPicked ? " has-picked-seat" : "") + '" x="' + x.toFixed(1) + '" y="' + y +
-            '" width="' + blockW.toFixed(1) + '" height="' + bandH + '" rx="6"></rect>' +
-            '<text class="arena2-block-title" x="' + (x + blockW / 2).toFixed(1) + '" y="' + (y + 20) + '">' + blockId + "</text>" +
-            inner + "</g>";
+            '<rect class="map-block-bg' + (hasPicked ? " has-picked-seat" : "") + '" x="' + x.toFixed(1) + '" y="' + blockY +
+            '" width="' + blockW.toFixed(1) + '" height="' + blockH + '" rx="6"></rect>' +
+            '<text class="arena2-block-title" x="' + (x + blockW / 2).toFixed(1) + '" y="' + (blockY + 20) + '">' + blockId + "</text>" +
+            '<path class="map-seat-cell" d="' + seatPath + '"></path>' + pickedMarkup + "</g>";
         }
-        // 列番号の目安は、帯の左右の端に軸ラベルとして1組ずつだけ出す
-        // （全ブロック共通の列数なので、帯単位で1回だけ描けば足りる）。
+        // 列番号の目安は、図の左右の端に軸ラベルとして1組ずつだけ出す
         const axisMaxRow = venue.arenaRows;
         const axisPitchY = (bandH - 38) / axisMaxRow;
-        const axisRightX = bandX + slotW * rangeCount;
         for (let row = 1; row <= axisMaxRow; row++) {
           if (!(row === 1 || row === axisMaxRow || row % 5 === 0)) continue;
           const ly = y + 30 + (row - 1) * axisPitchY + axisPitchY / 2;
-          blocks += '<text class="arena2-axis-label left" x="' + (bandX - 2) + '" y="' + ly.toFixed(1) + '">' + row + "</text>" +
-            '<text class="arena2-axis-label right" x="' + (axisRightX + 2) + '" y="' + ly.toFixed(1) + '">' + row + "</text>";
+          blocks += '<text class="arena2-axis-label left" x="20" y="' + ly.toFixed(1) + '">' + row + "</text>" +
+            '<text class="arena2-axis-label right" x="980" y="' + ly.toFixed(1) + '">' + row + "</text>";
         }
       });
 
-      // ステージ3つと中央の十字花道。
-      // センターステージは C帯とD帯の境目（C9の欠け位置の真下）の中央に置く。
-      const centerStageY = bandY(2) + bandH + gapY / 2;
-      // 花道はブロックより先に（下に）描く：縦はメインステージ下端から
-      // バックステージ上端まで中央を1本、横はセンターステージの中心を
-      // 通ってアリーナの左右端まで1本。それ以外に花道は描かない。
+      // 花道2本。縦はメインステージからセンターステージまでだけ
+      // （センターからバックステージまでは花道なし）、横はB列とC列の
+      // 間を通って両端の丸ステージまで。どちらも席と被らない隙間に通す。
+      const crossLeftX = slotX(4.5);
+      const crossRightX = slotX(14 + AISLE * 2 - 0.5);
       const paths =
-        '<rect class="map-path" x="484" y="98" width="32" height="' + (backStageY - 98) + '"></rect>' +
-        '<rect class="map-path" x="40" y="' + (centerStageY - 14) + '" width="920" height="28"></rect>';
+        '<rect class="map-path" x="' + (centerX - 22) + '" y="60" width="44" height="' + (crossY - 60) + '"></rect>' +
+        '<rect class="map-path" x="' + crossLeftX.toFixed(1) + '" y="' + (crossY - 14) + '" width="' + (crossRightX - crossLeftX).toFixed(1) + '" height="28"></rect>';
+
+      // 丸いサブステージ（V字配置）と各ステージ。
+      // バックステージ（E列真ん中）を頂点に、D列の横の丸→横花道の
+      // 両端の丸→A列両端の丸、とメインステージ側へ広がる。
+      const subCircle = (cx, cy, r) =>
+        '<circle class="map-stage" cx="' + cx.toFixed(1) + '" cy="' + cy + '" r="' + r + '"><title>サブステージ</title></circle>';
+      const backY = bandY[4] + bandH / 2;
       const stages =
         '<rect class="map-stage" x="300" y="14" width="400" height="84" rx="10"></rect>' +
         '<text class="map-stage-label" x="500" y="56">メインステージ</text>' +
-        '<circle class="map-center" cx="500" cy="' + centerStageY + '" r="64"></circle>' +
-        '<text class="map-center-label" x="500" y="' + (centerStageY - 11) + '">センター</text>' +
-        '<text class="map-center-label" x="500" y="' + (centerStageY + 13) + '">ステージ</text>' +
-        '<rect class="map-stage" x="395" y="' + backStageY + '" width="210" height="76" rx="10"></rect>' +
-        '<text class="arena2-back-label" x="500" y="' + (backStageY + 38) + '">バックステージ</text>';
+        subCircle(slotX(0.5), bandY[0] + bandH / 2, 27) +
+        subCircle(slotX(17 + AISLE * 2 + 0.5), bandY[0] + bandH / 2, 27) +
+        subCircle(crossLeftX, crossY, 32) +
+        subCircle(crossRightX, crossY, 32) +
+        subCircle(slotX(5 + AISLE + 0.5), dCircleY, 32) +
+        subCircle(slotX(12 + AISLE + 0.5), dCircleY, 32) +
+        '<circle class="map-center" cx="' + centerX.toFixed(1) + '" cy="' + crossY + '" r="34"></circle>' +
+        '<text class="map-center-label" x="' + centerX.toFixed(1) + '" y="' + (crossY - 10) + '">センター</text>' +
+        '<text class="map-center-label" x="' + centerX.toFixed(1) + '" y="' + (crossY + 12) + '">ステージ</text>' +
+        '<circle class="map-stage" cx="' + centerX.toFixed(1) + '" cy="' + backY + '" r="44"></circle>' +
+        '<text class="arena2-back-label" x="' + centerX.toFixed(1) + '" y="' + (backY - 11) + '">バック</text>' +
+        '<text class="arena2-back-label" x="' + centerX.toFixed(1) + '" y="' + (backY + 13) + '">ステージ</text>';
 
-      return '<svg viewBox="0 0 1000 ' + totalH + '" width="' + 1000 * ARENA_SS + '" height="' + totalH * ARENA_SS + '" role="img" aria-label="アリーナ座席表。ステージは3つだけです。上（最前）がメインステージ、その前にA帯からF帯までのブロックが野球場のフィールド形（ひし形）に広がり、一番後ろ（F帯の後ろ）の中央にバックステージがあります。アリーナ中央、C帯とD帯の境目の中央にはセンターステージがあり、花道はメインステージからセンターステージを通ってバックステージまで縦に結ぶ中央の1本と、センターステージを通る横1本だけ（中央の十字）です。中央の花道とセンターステージに重なるブロック（各帯の中央など）はありません。発券された座席は青色に光ります。">' +
+      return '<svg viewBox="0 0 1000 ' + totalH + '" width="' + 1000 * ARENA_SS + '" height="' + totalH * ARENA_SS + '" role="img" aria-label="アリーナ座席表。今年の構成を縦長に描いています。上（最前）がメインステージ、その下にA列からE列までのブロックが並びます。A列とB列は2から8番と11から17番で、真ん中の隙間にメインステージからセンターステージまで縦の花道が通ります。B列とC列の間には横の花道があり、縦の花道との交点がセンターステージです。センターからバックステージまでは花道がなく、C列とD列は中央もブロックが続きます。E列は7・8・11・12番だけで、真ん中に丸いバックステージがあります。丸いサブステージはバックステージを頂点にV字に配置され、D列の横、横花道の両端、A列の両端にあります。発券された座席は青色に光ります。">' +
         "<defs>" +
         '<filter id="seatGlow" x="-100%" y="-100%" width="300%" height="300%">' +
         '<feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>' +
@@ -1124,7 +1180,7 @@
         const rowMap = new Map();
         for (const seat of blockSeats) {
           const key = seat.bandIndex + "|" + seat.row;
-          if (!rowMap.has(key)) rowMap.set(key, { bandIndex: seat.bandIndex, bandText: seat.bandText, row: seat.row, seats: [] });
+          if (!rowMap.has(key)) rowMap.set(key, { bandIndex: seat.bandIndex, bandText: seat.bandText, row: seat.row, rowLabel: seat.rowLabel, seats: [] });
           rowMap.get(key).seats.push(seat);
         }
         const rows = [...rowMap.values()].sort((a, b) => a.bandIndex - b.bandIndex || a.row - b.row);
@@ -1175,9 +1231,9 @@
             if (ri > 0) block += '<line x1="' + (bx + 4) + '" y1="' + cy.toFixed(1) + '" x2="' + (bx + BLOCK_W - 4) + '" y2="' + cy.toFixed(1) + '" stroke="#cbb8ea" stroke-width="1"></line>';
           }
           const rowPicked = rowInfo.seats.some(seat => pickedKeys.has(seatKey(seat)));
-          const showLabel = ri === 0 || ri === rows.length - 1 || (rowInfo.row % 5 === 0) || rowPicked;
+          const showLabel = ri === 0 || ri === rows.length - 1 || (rowInfo.row % 5 === 0) || rowPicked || !!rowInfo.rowLabel;
           if (showLabel) {
-            block += '<text class="stand2-row-label' + (rowPicked ? " picked-row" : "") + '" x="' + (bx + LABEL_W / 2) + '" y="' + (cy + CELL_H / 2) + '">' + rowInfo.row + "</text>";
+            block += '<text class="stand2-row-label' + (rowPicked ? " picked-row" : "") + '" x="' + (bx + LABEL_W / 2) + '" y="' + (cy + CELL_H / 2) + '">' + (rowInfo.rowLabel || rowInfo.row) + "</text>";
           }
           for (const seat of rowInfo.seats) {
             const cx = bx + LABEL_W + (seat.number - 1) * CELL_W;
@@ -1425,6 +1481,32 @@
       const hasBalcony = data.seats.some(seat => seat.zone === "special" && seat.kind === "balcony");
       const gap = hasBalcony ? 26 : 8;
       const thick = (R_OUT - R_IN - (nb - 1) * gap) / nb;
+      // 福岡（アルファベット列のある会場）だけ、帯の厚みを実際の列数に
+      // 比例させ、段の間の隙間も入れない：最内側からA〜F列（6列）→
+      // 下段1〜18列（18列）→中段20〜39列（20列）→上段40〜58列
+      // （19列）が隙間なく続き、列ピッチが全段でそろう。これにより
+      // 列ラベルの半径が実際の列位置と正確に一致する（A列＝最初の列、
+      // 1列＝A〜Fのすぐ後ろ、20列＝18列のすぐ後ろ、40列＝39列の
+      // すぐ後ろ）。他会場は従来どおり段ごとに同じ厚み＋段間の隙間。
+      const hasAlpha = venue.bands.some(band => band.alpha);
+      const firstNumericBand = venue.bands.filter(band => band.alpha).length;
+      const bandRowCounts = venue.bands.map(band => band.to - band.from + 1);
+      const bandLayouts = (() => {
+        if (!hasAlpha) {
+          return venue.bands.map((band, b) => {
+            const r1 = R_IN + b * (thick + gap);
+            return { r1, r2: r1 + thick, thick };
+          });
+        }
+        const totalBandRows = bandRowCounts.reduce((sum, count) => sum + count, 0);
+        let cursor = R_IN;
+        return venue.bands.map((band, b) => {
+          const bandThick = (R_OUT - R_IN) * bandRowCounts[b] / totalBandRows;
+          const layout = { r1: cursor, r2: cursor + bandThick, thick: bandThick };
+          cursor += bandThick;
+          return layout;
+        });
+      })();
       const startAngle = 32;
       const step = 296 / 24;
       // 1席の粒の大きさ：角度方向は席ピッチの88%、半径方向は列ピッチの84%。
@@ -1452,19 +1534,24 @@
         const mid = (a1 + a2) / 2;
         const fills = t <= 12 ? fillsFirst : fillsThird;
         for (let b = 0; b < nb; b++) {
-          const r1 = R_IN + b * (thick + gap);
-          const r2 = r1 + thick;
-          let fill = fills[b % fills.length];
-          if (PRODUCTION_TSUURO.includes(t)) fill = "#9a86b8";
-          if (CHAKU_TSUURO.includes(t) && b === 0) fill = "#a87f16";
+          const r1 = bandLayouts[b].r1;
+          const r2 = bandLayouts[b].r2;
+          // アルファベット列の帯は最内側で、下段より少し濃い色にして
+          // 区別する（初期当選の席なので制作開放の紫・着ブロの金には
+          // しない）。数字列の段の色は従来どおりの濃さの順に保つ。
+          let fill = venue.bands[b].alpha
+            ? (t <= 12 ? "#357a3a" : "#b85a1e")
+            : fills[(b - firstNumericBand) % fills.length];
+          if (!venue.bands[b].alpha && PRODUCTION_TSUURO.includes(t)) fill = "#9a86b8";
+          if (CHAKU_TSUURO.includes(t) && b === firstNumericBand) fill = "#a87f16";
           sectors += '<path d="' + sectorPath(CX, CY, r1, r2, a1, a2) + '" fill="' + fill + '" stroke="#ffffff" stroke-width="1.5"></path>';
           // 席の粒：破線の弧ではなく、1席ごとに塗りの小片（扇形セグメント）
           // として描く。席と席の間にはピッチの14%ぶんの隙間を空け、半径方向
           // にも列ピッチの20%ぶんの隙間を空けるので、拡大しても線が潰れたり
           // ぼやけたりせず、1席ずつの区切りがくっきり分かる。全席ぶんの小片は
           // 1本のパスにまとめて描くので描画は軽いままにする。
-          const rowCount = venue.bands[b].to - venue.bands[b].from + 1;
-          const rowThick = thick / rowCount;
+          const rowCount = bandRowCounts[b];
+          const rowThick = bandLayouts[b].thick / rowCount;
           const spanA1 = a1 + 1.2, spanA2 = a2 - 1.2;
           for (let ri = 0; ri < rowCount; ri++) {
             const rowNum = venue.bands[b].from + ri;
@@ -1517,9 +1604,9 @@
         const cellA1 = sa1 + (sa2 - sa1) * ((s.number - 1) / count);
         const cellA2 = sa1 + (sa2 - sa1) * ((s.number - 1 + SEAT_ANG_FRAC) / count);
         const band = venue.bands[s.bandIndex];
-        const bandRows = band.to - band.from + 1;
-        const rowThick = thick / bandRows;
-        const r1 = R_IN + s.bandIndex * (thick + gap) + (s.row - band.from) * rowThick;
+        const bandRows = bandRowCounts[s.bandIndex];
+        const rowThick = bandLayouts[s.bandIndex].thick / bandRows;
+        const r1 = bandLayouts[s.bandIndex].r1 + (s.row - band.from) * rowThick;
         const rowCenterR = r1 + rowThick / 2;
         const cellR1 = rowCenterR - rowThick * SEAT_RAD_FRAC / 2;
         const cellR2 = rowCenterR + rowThick * SEAT_RAD_FRAC / 2;
@@ -1542,29 +1629,39 @@
       // 離れ、席の粒には重ならない。通路番号バッジは外周のさらに
       // 外側（R_OUT + 34・ブロック中央の角度）にあるため、角度も
       // 半径も離れていて重ならない。
-      // 例外：福岡の外野BOX席エリアは切れ目の隙間の外側の半径帯
-      // （r 386〜456）まで広がっているため、最外側の段のラベルは
-      // 隙間側へずらしてもBOX席の粒に重なってしまう。その場合は
-      // 同じ角度のままリングの外側へ逃がす。そこはバッジ（ブロック
-      // 中央の角度）とも角度が離れていて重ならない。京セラでは
-      // ビスタリングとバッジが外側にあるため、逃がし先もその外側にする。
+      // 福岡の外野BOX席エリアは切れ目の隙間の外側の半径帯
+      // （r 386〜456）まで広がっているため、40列ラベル（上段の最初の
+      // 列＝39列のすぐ後ろの半径）がBOX席の粒に重ならないよう、BOX
+      // エリアの角度範囲は端ブロック側にラベル1つぶんの通路を残して
+      // 描く（specialAreaGeometry 参照）。これで40列ラベルも正確な
+      // 半径のまま隙間に置ける。それでも候補が特別席エリアに入る
+      // 会場では、同じ角度のままリングの外側へ逃がす。そこはバッジ
+      // （ブロック中央の角度）とも角度が離れていて重ならない。
+      // 京セラではビスタリングとバッジが外側にあるため、逃がし先も
+      // その外側にする。
       // 列番号は会場の実際の列範囲から取る：通し番号の会場（福岡
-      // 1列／20列／40列、名古屋1列／21列／39列）は数字だけ、段ごとに
-      // 番号が振り直される会場（東京：1階 1列／2階 1列、大阪：下段
-      // 1列／上段 1列）は段名も付け、名古屋の最外側の段は5階のため
-      // 「5階 51列」と表示する。
-      const numberingRestarts = venue.bands.some((b, i) => i > 0 && b.from <= venue.bands[i - 1].to);
+      // A列／1列／20列／40列、名古屋1列／21列／39列）は列名だけ、
+      // 段ごとに番号が振り直される会場（東京：1階 1列／2階 1列、
+      // 大阪：下段 1列／上段 1列）は段名も付け、名古屋の最外側の
+      // 段は5階のため「5階 51列」と表示する。福岡のアルファベット列は
+      // 数字列の通し番号とは別に数えるので、振り直しの判定からは除く。
+      const numericBands = venue.bands.filter(band => !band.alpha);
+      const numberingRestarts = numericBands.some((b, i) => i > 0 && b.from <= numericBands[i - 1].to);
       const shortBandText = text => text.replace(/スタンド/g, "");
       function rowGuideLabel(band, row) {
+        if (band.alpha) return band.alphaLetters[0] + "列";
         if (numberingRestarts || band.floor) return shortBandText(band.text) + " " + row + "列";
         return row + "列";
       }
-      // ラベル文字列のおおよその幅（10.5px・太字想定）：半角数字は
-      // 約6.3px、空白は約3.5px、全角文字は約10.5pxとして見積もる。
-      function rowGuideWidth(text) {
+      // ラベル文字列のおおよその幅（太字想定）：半角数字は約6.3px、
+      // 半角英字は約7px、空白は約3.5px、全角文字は約10.5px
+      // （いずれも10.5px表示時）として見積もり、実際のフォント
+      // サイズに合わせて換算する。福岡のラベルは正確な列位置に
+      // 収めるため9pxに小さくする。
+      function rowGuideWidth(text, fontSize) {
         let w = 0;
-        for (const ch of text) w += /[0-9]/.test(ch) ? 6.3 : ch === " " ? 3.5 : 10.5;
-        return w;
+        for (const ch of text) w += /[0-9]/.test(ch) ? 6.3 : /[A-Z]/.test(ch) ? 7 : ch === " " ? 3.5 : 10.5;
+        return w * fontSize / 10.5;
       }
       // 特別席エリア（ビスタルームの帯を除く）の扇形範囲。ラベルの
       // 候補位置がこの範囲（余白付き）に入る場合は外側へ逃がす。
@@ -1590,13 +1687,13 @@
         const fanEdge = endTsuuro === 1 ? ea1 : ea2;
         const dir = endTsuuro === 1 ? -1 : 1;
         venue.bands.forEach((band, b) => {
-          const bandR1 = R_IN + b * (thick + gap);
-          const bandRowCount = band.to - band.from + 1;
-          const bandRowThick = thick / bandRowCount;
-          // 半径はその段の先頭（内側の端）：最初の列の中心半径に合わせる
-          const labelR = bandR1 + bandRowThick / 2;
+          const bandRowThick = bandLayouts[b].thick / bandRowCounts[b];
+          // 半径はその段の先頭（内側の端）：最初の列の中心半径に
+          // 正確に合わせる。福岡は帯の厚みが列数比例で隙間もないため、
+          // A列・1列・20列・40列の半径が実際の列の並びと一致する。
+          const labelR = bandLayouts[b].r1 + bandRowThick / 2;
           const text = rowGuideLabel(band, band.from);
-          const halfW = rowGuideWidth(text) / 2;
+          const halfW = rowGuideWidth(text, hasAlpha ? 9 : 10.5) / 2;
           // 文字の内側の端が扇形の縁から約10px離れる角度まで外へずらす
           const labelAng = fanEdge + dir * (halfW + 10) / labelR * 180 / Math.PI;
           let pt = polarPoint(CX, CY, labelR, labelAng);
@@ -1607,7 +1704,7 @@
             labelAng >= geo.a1 - angMargin && labelAng <= geo.a2 + angMargin &&
             labelR >= geo.r1 - 12 && labelR <= geo.r2 + 12);
           if (blocked) pt = polarPoint(CX, CY, hasVista ? badgeR + 48 : R_OUT + 20, labelAng);
-          rowGuides += '<text class="stand-row-guide" x="' + pt[0].toFixed(1) + '" y="' + pt[1].toFixed(1) + '">' + text + "</text>";
+          rowGuides += '<text class="stand-row-guide' + (hasAlpha ? " small" : "") + '" x="' + pt[0].toFixed(1) + '" y="' + pt[1].toFixed(1) + '">' + text + "</text>";
         });
       }
 
@@ -1648,8 +1745,12 @@
         if (kind === "diamond") return { a1: 167, a2: 193, r1: 232, r2: 254 };
         if (kind === "champion") return { a1: 164, a2: 196, r1: 257, r2: 279 };
         if (kind === "mentaiko" || kind === "ajifly") {
-          if (side === "1塁側") return kind === "mentaiko" ? { a1: 4, a2: 17, r1: 386, r2: 456 } : { a1: 19, a2: 30, r1: 386, r2: 456 };
-          return kind === "mentaiko" ? { a1: 343, a2: 356, r1: 386, r2: 456 } : { a1: 330, a2: 341, r1: 386, r2: 456 };
+          // 端ブロック（1通路・24通路）側には、40列ラベルを上段の
+          // 最初の列の半径に正確に置くための通路を残す：ラベルは
+          // 扇形の縁から約10px離れた隙間に収まり、BOX席の粒とは
+          // 重ならない。BOXエリアはそのぶんステージ中央寄りに寄せる。
+          if (side === "1塁側") return kind === "mentaiko" ? { a1: 3, a2: 16, r1: 386, r2: 456 } : { a1: 17.5, a2: 26.5, r1: 386, r2: 456 };
+          return kind === "mentaiko" ? { a1: 344, a2: 357, r1: 386, r2: 456 } : { a1: 333.5, a2: 342.5, r1: 386, r2: 456 };
         }
         if (kind === "arenaSheet") {
           // アリーナシート（名古屋のみ）：実物の座席表ではフィールドシートの
@@ -1811,7 +1912,7 @@
       const vbW = hasVista ? 1190 : 1048;
       const vbH = hasVista ? 1158 : 1066;
       const sideNoteY = hasVista ? 1110 : 1050;
-      return '<svg viewBox="' + vbX + " " + vbY + " " + vbW + " " + vbH + '" width="' + vbW * STAND_SS + '" height="' + vbH * STAND_SS + '" role="img" aria-label="スタンド全体図。ドームを真上から見た図で、アリーナ席の周囲に通路ごとの扇形ブロックが並びます。上がメインステージ側（外野側）、下がネット裏（本塁側）、右が1塁側（緑）、左が3塁側（オレンジ）です。白丸の数字は通路番号で、座席に重ならないよう各ブロックの外側（外周寄りの余白）に表示されます。列番号はスタンドの両端のブロック（メインステージ寄りの1塁側の端と3塁側の端）だけに、その段の開始列番号が段ごとに1つずつ、各段の高さに合わせて半径方向に並んで小さく表示されます。ラベルは座席に重ならないよう、両端ブロックのすぐ外側のステージ側の隙間に置かれます。それ以外のブロックには列番号は付きません。各ブロックの中は1席ずつが塗りの小片として描かれ、発券された席はその1席分だけが他の席と同じ大きさで青色に塗られ、発券された通路のブロックは周りだけが青色の枠線で囲まれます（ブロックの塗り色は変わりません）。名前付きの特別席もこの全体図の中に、1・3塁側のフィールドレベル、ネット裏、外野側の実際の位置に小さなエリアとして名前ラベル付きで描かれ、発券されるとその席が青く塗られエリアの周りに青枠が付きます。"' + (vistaGroup ? "京セラドーム大阪では、スタンドの外周に沿って内野側の弧（1塁側からネット裏を通って3塁側まで）だけに、6階・7階・8階ビスタルームの薄いリングも描かれます（外野側にはありません）。各リングは号室ごとのセルに区切られ、号室番号が入っています。" : "") + ([...specialGroups.keys()].some(k => k.indexOf("balcony") === 0) ? "東京ドームでは、1階席と2階席の段間の隙間に、スタンド席に重ならない細い帯としてバルコニー席も描かれます。帯はネット裏（下側中央）を中心に1塁側・3塁側へ広がる内野側の弧だけに沿い、外野側（メインステージ側）にはありません。" : "") + '">' +
+      return '<svg viewBox="' + vbX + " " + vbY + " " + vbW + " " + vbH + '" width="' + vbW * STAND_SS + '" height="' + vbH * STAND_SS + '" role="img" aria-label="スタンド全体図。ドームを真上から見た図で、アリーナ席の周囲に通路ごとの扇形ブロックが並びます。上がメインステージ側（外野側）、下がネット裏（本塁側）、右が1塁側（緑）、左が3塁側（オレンジ）です。白丸の数字は通路番号で、座席に重ならないよう各ブロックの外側（外周寄りの余白）に表示されます。列番号はスタンドの両端のブロック（メインステージ寄りの1塁側の端と3塁側の端）だけに、その段の開始列番号が段ごとに1つずつ、各段の高さに合わせて半径方向に並んで小さく表示されます。ラベルは座席に重ならないよう、両端ブロックのすぐ外側のステージ側の隙間に置かれます。それ以外のブロックには列番号は付きません。各ブロックの中は1席ずつが塗りの小片として描かれ、発券された席はその1席分だけが他の席と同じ大きさで青色に塗られ、発券された通路のブロックは周りだけが青色の枠線で囲まれます（ブロックの塗り色は変わりません）。名前付きの特別席もこの全体図の中に、1・3塁側のフィールドレベル、ネット裏、外野側の実際の位置に小さなエリアとして名前ラベル付きで描かれ、発券されるとその席が青く塗られエリアの周りに青枠が付きます。"' + (vistaGroup ? "京セラドーム大阪では、スタンドの外周に沿って内野側の弧（1塁側からネット裏を通って3塁側まで）だけに、6階・7階・8階ビスタルームの薄いリングも描かれます（外野側にはありません）。各リングは号室ごとのセルに区切られ、号室番号が入っています。" : "") + ([...specialGroups.keys()].some(k => k.indexOf("balcony") === 0) ? "東京ドームでは、1階席と2階席の段間の隙間に、スタンド席に重ならない細い帯としてバルコニー席も描かれます。帯はネット裏（下側中央）を中心に1塁側・3塁側へ広がる内野側の弧だけに沿い、外野側（メインステージ側）にはありません。" : "") + (hasAlpha ? "福岡では、スタンドの最内側（アリーナ側）にA列からF列までのアルファベット列の帯があり、その後ろに下段1列から18列、中段20列から39列、上段40列からが実際の列数に比例した厚みで隙間なく続きます。両端ブロックの外側の隙間には、A列・1列・20列・40列のラベルがそれぞれの最初の列の位置に合わせて小さく表示されます。" : "") + '">' +
         standGlowDefs() +
         '<rect class="arena-bg" x="' + vbX + '" y="' + vbY + '" width="' + vbW + '" height="' + vbH + '" rx="10"></rect>' +
         '<rect class="map-stage" x="345" y="4" width="310" height="44" rx="10"></rect>' +
